@@ -24,8 +24,8 @@ def shown(path) -> str:
 
 def model_set(download: bool = True) -> Path:
     """The Fullerene set's folder: $CARBON_OCR_SET where it is set, else models/fullerene-3M at the
-    repository's root, downloaded there from Hugging Face the first time (about 20 MB: the ONNX files,
-    their metadata, the vocabulary and the weights' license)."""
+    repository's root, downloaded there from Hugging Face the first time (about 116 MB: the ONNX files,
+    their metadata, the vocabulary, the 7-gram and the weights' license)."""
     env = os.environ.get("CARBON_OCR_SET")
     path = Path(env) if env else ROOT / "models" / "fullerene-3M"
     if not (path / "det.onnx").is_file():

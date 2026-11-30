@@ -22,7 +22,7 @@ pip install -r Examples/requirements.txt # Jupyter, matplotlib, Pillow, huggingf
 jupyter lab Examples
 ```
 
-- **The model set.** The notebooks read pages with `fullerene-3M` from `models/fullerene-3M`, and download it there from [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M) the first time (about 20 MB). To use a set kept elsewhere, set `CARBON_OCR_SET` to its folder. Notebook 7 needs a set that ships both language models, [`fullerene-1.1-3M`](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M).
+- **The model set.** The notebooks read pages with `fullerene-3M` from `models/fullerene-3M`, and download it there from [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M) the first time (about 116 MB, 94 of them its 7-gram language model). To use a set kept elsewhere, set `CARBON_OCR_SET` to its folder. Notebook 7 needs a set that ships both language models, [`fullerene-1.1-3M`](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M).
 - **The command line.** Notebook 6 runs `carbon-ocr`, built with CMake as the [build guide](https://github.com/CarbonResearchLabs/Carbon-OCR/blob/main/docs/BUILD.md) describes. It finds the program in `build/<preset>/cli/`, on the `PATH`, or where `CARBON_OCR` points. Notebooks 1 to 5 and 7 need only the Python module (7's last cell runs `carbon-ocr` where it finds it).
 
 ## The files
@@ -33,4 +33,4 @@ jupyter lab Examples
 | `helpers.py` | finds the model set and `carbon-ocr`, draws pages with their boxes, matches the engine's lines to the truth's |
 | `data/`, `out/` | what the notebooks write as they run: the sample pages and their truths, and the files the command line writes |
 
-The outputs saved in the notebooks come from one run on a CPU (8 cores of an Intel Core i5-13600KF, Linux, Python 3.12). Your times will differ, and so may a few characters on a different CPU's kernels. The pages are drawn, so they are cleaner than most scans: measure the engine on your own pages, as notebook 5 shows, before you rely on its numbers for them.
+The outputs saved in the notebooks come from one run on a CPU (8 cores of an AMD Ryzen Threadripper 3970X, Linux, Python 3.12). Your times will differ, and so may a few characters on a different CPU's kernels. The pages are drawn, so they are cleaner than most scans: measure the engine on your own pages, as notebook 5 shows, before you rely on its numbers for them.
