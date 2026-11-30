@@ -1,6 +1,6 @@
 # Using Carbon-OCR
 
-This guide covers the `carbon-ocr` command line and its HTTP server, the output formats, the Python module and the OCRmyPDF plugin. Every command that reads pages takes a Fullerene model set with `--set DIR`. A set is a folder holding its models and their metadata, laid out as described in [models/README.md](../models/README.md). The first set, `fullerene-3M`, is on [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M): `huggingface-cli download CarbonResearchLabs/fullerene-3M --local-dir models/fullerene-3M`.
+This guide covers the `carbon-ocr` command line and its HTTP server, the output formats, the Python module and the OCRmyPDF plugin. Every command that reads pages takes a Fullerene model set with `--set DIR`. A set is a folder holding its models and their metadata, laid out as described in [models/README.md](../models/README.md). The Latin set, `fullerene-1.1-3M`, is on [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M): `huggingface-cli download CarbonResearchLabs/fullerene-1.1-3M --local-dir models/fullerene-1.1-3M`.
 
 **Contents**
 1. Reading pages
@@ -13,13 +13,13 @@ This guide covers the `carbon-ocr` command line and its HTTP server, the output 
 ## <img src="assets/chip-01.svg" height="22" alt=""> Reading pages
 
 ```shell
-carbon-ocr ocr page.png scan.jpg --set models/fullerene-3M          # plain text
-carbon-ocr ocr page.png --set models/fullerene-3M --backend ort     # all on ONNX Runtime
-carbon-ocr ocr report.pdf --set models/fullerene-3M --dpi 300       # each page of a PDF
-carbon-ocr ocr page.png --set models/fullerene-3M --format json     # boxes, words, timings
-carbon-ocr ocr scan.pdf --set models/fullerene-3M --format pdf --output searchable.pdf
-carbon-ocr ocr scans/*.png --set models/fullerene-3M --device cuda --engine-cache .engines
-carbon-ocr ocr scans/*.png --set models/fullerene-3M --device cuda --precision fp32
+carbon-ocr ocr page.png scan.jpg --set models/fullerene-1.1-3M         # plain text
+carbon-ocr ocr page.png --set models/fullerene-1.1-3M --backend ort    # all on ONNX Runtime
+carbon-ocr ocr report.pdf --set models/fullerene-1.1-3M --dpi 300      # each page of a PDF
+carbon-ocr ocr page.png --set models/fullerene-1.1-3M --format json    # boxes, words, timings
+carbon-ocr ocr scan.pdf --set models/fullerene-1.1-3M --format pdf --output searchable.pdf
+carbon-ocr ocr scans/*.png --set models/fullerene-1.1-3M --device cuda --engine-cache .engines
+carbon-ocr ocr scans/*.png --set models/fullerene-1.1-3M --device cuda --precision fp32
 ```
 
 `ocr` reads PNG, JPEG, BMP, PNM, GIF (its first frame) and WebP pages, and PDFs, each file's format told by its first bytes, not its name. A PDF's pages are rendered by PDFium in `carbon-pdf` helper processes. If a document crashes PDFium, only a helper dies, and your program keeps running.
@@ -94,10 +94,10 @@ The reading order comes from the set's `order.onnx` when the set has one; otherw
 ## <img src="assets/chip-02.svg" height="22" alt=""> Serving pages over HTTP
 
 ```shell
-carbon-ocr serve --set models/fullerene-3M                              # http://127.0.0.1:8080
-carbon-ocr serve --set models/fullerene-3M --host 0.0.0.0 --port 9000   # every interface
-carbon-ocr serve --set models/fullerene-3M --device cuda --engine-cache .engines
-curl --data-binary @page.png http://127.0.0.1:8080/ocr                  # the page as JSON
+carbon-ocr serve --set models/fullerene-1.1-3M                             # on 127.0.0.1:8080
+carbon-ocr serve --set models/fullerene-1.1-3M --host 0.0.0.0 --port 9000  # every interface
+carbon-ocr serve --set models/fullerene-1.1-3M --device cuda --engine-cache .engines
+curl --data-binary @page.png http://127.0.0.1:8080/ocr                     # the page as JSON
 curl --data-binary @page.png "http://127.0.0.1:8080/ocr?format=text"
 curl --data-binary @scan.jpg "http://127.0.0.1:8080/ocr?format=pdf" -o searchable.pdf
 curl --data-binary @report.pdf "http://127.0.0.1:8080/ocr?format=markdown"   # a PDF's pages
@@ -162,8 +162,8 @@ Boxes are in the page image's pixels. For a PDF page they are in the pixels of t
 carbon-ocr version
 carbon-ocr cpus                                                  # instruction sets and cores
 carbon-ocr cpus --gemm                                           # the int8 GEMM timed per ISA
-carbon-ocr pages models/fullerene-3M --workers 1,2,4,all         # a set timed page by page
-carbon-ocr pages models/fullerene-3M --in-flight 1               # one page at a time: latency
+carbon-ocr pages models/fullerene-1.1-3M --workers 1,2,4,all     # a set timed page by page
+carbon-ocr pages models/fullerene-1.1-3M --in-flight 1           # one page at a time: latency
 carbon-ocr info  model.onnx                                      # inputs, outputs, metadata
 carbon-ocr bench model.onnx --backend ort --shape x=64x1x32x640 --runs 200
 carbon-ocr bench model.int8.onnx --backend native --shape x=8x1x32x512
@@ -187,7 +187,7 @@ pip install ./python
 import numpy as np
 import carbon_ocr
 
-engine = carbon_ocr.Engine("models/fullerene-3M", workers=0)        # 0: one per core
+engine = carbon_ocr.Engine("models/fullerene-1.1-3M", workers=0)    # 0: one per core
 pages = engine.ocr([carbon_ocr.load_image("a.png"), carbon_ocr.load_image("b.png")])
 for page in pages:
     print(page["rotation"], page["order"])                         # "model" or "xy-cut"
@@ -201,11 +201,11 @@ while (page := engine.next()) is not None:                          # in the ord
 
 engine = carbon_ocr.Engine("models/fullerene-1.1-3M", lm_mode="both")  # as --lm-mode both
 
-pipeline = carbon_ocr.Pipeline("models/fullerene-3M", page_batch=8)  # batched; same results
+pipeline = carbon_ocr.Pipeline("models/fullerene-1.1-3M", page_batch=8)  # batched; same results
 pages = pipeline.ocr([carbon_ocr.load_image("a.png")])
 print(pipeline.stats)
 
-session = carbon_ocr.Session("models/fullerene-3M/rec-latin.onnx", backend="ort")
+session = carbon_ocr.Session("models/fullerene-1.1-3M/rec-latin.onnx", backend="ort")
 logits, = session.run([np.zeros((1, 1, 32, 512), np.float32)])     # [1, 800, 128]
 ```
 
@@ -218,7 +218,7 @@ The module also exposes the engine's building blocks: the crop rule (`crop`, `cr
 ```shell
 pip install -r tools/ocrmypdf/requirements.txt
 ocrmypdf --plugin tools/ocrmypdf/carbon_ocrmypdf.py \
-    --carbon-set models/fullerene-3M in.pdf out.pdf
+    --carbon-set models/fullerene-1.1-3M in.pdf out.pdf
 ```
 
 The plugin's options:

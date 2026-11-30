@@ -11,10 +11,10 @@ python -c "import carbon_ocr; print(carbon_ocr.__version__, carbon_ocr.HAS_CUDA)
 ```python
 import numpy as np, carbon_ocr
 
-page = carbon_ocr.Engine("models/fullerene-3M").ocr([carbon_ocr.load_image("page.png")])[0]
+page = carbon_ocr.Engine("models/fullerene-1.1-3M").ocr([carbon_ocr.load_image("page.png")])[0]
 print(page["text"])
 
-s = carbon_ocr.Session("models/fullerene-3M/rec-latin.onnx")
+s = carbon_ocr.Session("models/fullerene-1.1-3M/rec-latin.onnx")
 logits, = s.run([np.zeros((1, 1, 32, 512), np.float32)])          # [1, 800, 128]
 ```
 

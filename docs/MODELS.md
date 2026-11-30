@@ -2,7 +2,7 @@
 
 **Fullerene is the family of small networks Carbon-OCR reads with: eight of them, 10.3 M parameters in all.** One finds a page's orientation, one finds its lines, one tells which script each line is in, four read the lines (one per script group), and one puts the lines in reading order and labels the page's blocks. They ship in two sets: `fullerene-3M` for Latin script and `fullerene-10M` for every script.
 
-This document is a reference for running them: each model's job, its input and output tensors, its layers, parameters and compute, the files of a set, the metadata the engine reads from them, and which precision runs on which backend. **The Latin set, `fullerene-3M`, is out on [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M)**, under the Carbon-OCR OpenRAIL-AMS license; the other script groups follow. Every parameter and MAC count here is the design's, counted from the layer shapes with each RepVGG block folded, as in the shipped files. How the engine runs the models is in [ENGINE.md](ENGINE.md).
+This document is a reference for running them: each model's job, its input and output tensors, its layers, parameters and compute, the files of a set, the metadata the engine reads from them, and which precision runs on which backend. **The Latin set is out on Hugging Face as [`fullerene-1.1-3M`](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M)**, its four shipped networks (`orient`, `det`, `rec-latin` and `order`) 2.77 M parameters, under the Carbon-OCR OpenRAIL-AMS license; the other script groups follow. Every parameter and MAC count here is the design's, counted from the layer shapes with each RepVGG block folded, as in the shipped files. How the engine runs the models is in [ENGINE.md](ENGINE.md).
 
 **Contents**
 
@@ -63,21 +63,19 @@ The engine does not run all of this yet: it reads every line of a page with one 
 
 **Trained, end to end, on the engine as it is now** (Carbon-OCR from 28 November 2026 on; its GPU path from 29 November). `fullerene-1.1-3M` ([on Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M)) in the setting its model card gives, on the CPU its INT8 files (`order` in FP32) with the 7-gram and on the GPU its FP16 files on TensorRT with the 7-gram, each benchmark graded by its own grader: OmniParseBench 1.8, all 2,937 pages, a headline of **63.74** on the CPU (text 40.80, tables 63.00, layout 87.43) and 63.98 on the GPU; olmOCR-Bench, held out, 52.7 ± 0.9 as page images (Tesseract 5.5: 34.2 ± 1.0) and 52.7 as PDFs; OmniDocBench, held out, a text edit distance of 0.147 (Tesseract reads it better: 0.129) and tables of 52.5 TEDS. On an AMD Ryzen Threadripper 3970X it reads 114.0 pages a second greedy on 30 workers and 4.19 on one core; Tesseract was not timed there. ([ENGINE.md](ENGINE.md), section 12).
 
-**`fullerene-3M`, 18 November 2026.** The trained `fullerene-3M` ([on Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M)), read by the engine of that date on all 2,937 pages of the OmniParseBench before 1.8 and graded by the benchmark's own grader, against Tesseract 5.5 with its defaults: a headline of **53.0** against 5.9 (text 27.2 against 17.8; tables 49.7 and layout 81.9, which Tesseract, writing text alone, scores 0; 18 November, in its default precision: on the CPU its INT8 recognizer and orientation model). On a desktop's CPU (a virtual machine with 8 CPUs of an Intel Core i5-13600KF) it reads **9.34 pages a second on one core** against 0.92 (a median page of 91 ms against 793), 51.1 against 6.00 in eight processes. One process of 8 workers with 16 pages in flight reads **48.2 pages a second**; one page at a time on 8 workers, the median page takes 36 ms. In FP32 it scores 53.2 at 5.15 pages a second on one core; with det's INT8 file too (`--precision int8`: det's and order's INT8 files fail their gates and are not shipped, and on the CPU `order` runs in FP32 at every precision), 51.4 at 11.12. On the desktop's RTX 4060 Ti, through TensorRT, it reads 209.9 pages a second sustained in FP16 (a headline of 53.4) and 202.1 in INT8 (50.1). Each model alone, on held-out pages and lines, in FP32 at its export: `orient` keeps every upright page and turns 97.2% of the rotated ones right at a threshold of 0.65; `det` 0.9936 line F1; `rec-latin` 0.98% CER on held-out print; `order` a Kendall's tau of 1.0 and block F1 0.9916.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/fig-bench-dark.svg">
-  <img src="assets/fig-bench-light.svg" alt="OmniParseBench, all 2,937 pages: fullerene-3M scores a headline of 53.0 against Tesseract 5.5's 5.9; text 27.2 against 17.8, tables 49.7 and layout 81.9 against 0." width="100%">
+  <img src="assets/fig-bench-light.svg" alt="OmniParseBench 1.8, all 2,937 pages: fullerene-1.1-3M with the 7-gram scores a headline of 63.74 on the CPU and 63.98 on a GPU (text 40.80 and 41.09, tables 63.00 and 63.26, layout 87.43 and 87.60); olmOCR-Bench 52.7 against Tesseract 5.5's 34.2." width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/fig-bench-types-dark.svg">
-  <img src="assets/fig-bench-types-light.svg" alt="Each kind of OmniParseBench test passed: text present, table cells, layout labels, reading order." width="100%">
+  <img src="assets/fig-bench-types-light.svg" alt="Each kind of OmniParseBench 1.8 test, fullerene-1.1-3M on the CPU and on a GPU: text present 38.85 and 39.09, reading order 52.23 and 52.57, repeated text 60.00 and 65.71, table cells 63.00 and 63.26, layout labels 87.43 and 87.60." width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/fig-bench-models-dark.svg">
-  <img src="assets/fig-bench-models-light.svg" alt="Each model alone on held-out pages and lines: every score above 0.97." width="100%">
+  <img src="assets/fig-bench-models-light.svg" alt="Each network of fullerene-1.1-3M alone on held-out pages and lines, at export: orient keeps every upright page and turns 0.9607 of the rotated ones right, det a line F1 of 0.9783, rec-latin 0.9741 of characters right, order a Kendall's tau of 0.9811." width="100%">
 </picture>
 
 ## <img src="assets/chip-02.svg" height="22" alt=""> What every model shares
@@ -363,14 +361,7 @@ Each model ships in several precisions, and each backend runs the one that suits
 
 `order.onnx` runs on ONNX Runtime where a set has no `order.native.bin` (or where every model is asked to run on ONNX Runtime). `order.int8.onnx`, its matrix products in Q/DQ, and `order.fp16.onnx` are for ONNX Runtime and TensorRT; the engine itself runs `order` on the CPU, from `order.native.bin` or `order.onnx`. A recognizer's whole-model `<rec>.fp16.onnx` is there for tools and other runtimes, since the GPU pipeline runs its trunk and the fused head instead.
 
-The INT8 files are the CPU's path: on a CPU with an int8 dot product (AVX-VNNI, AVX-512 VNNI, Arm's `sdot`) the native backend's int8 kernels run a recognizer 2.5 times as fast as ONNX Runtime runs the FP32 file, while its own FP32 path is slower than ONNX Runtime's. Where the int8 products widen to 16 bits (AVX2 without VNNI), one worker reads a page sooner in FP32 and many workers more pages in INT8, the default (`carbon-ocr cpus` says which a CPU is). Measured with random weights (speed does not depend on them) on an Intel Core i7-13620H and an RTX 4060 Laptop GPU, October 2026:
-
-| what | measured |
-|---|---|
-| `rec-latin`, one CPU core | 8 lines of 512 px in 11.4 ms in INT8 on the native backend; 16 lines in 65 ms on ONNX Runtime 1.31 in FP32 |
-| `rec-latin`, the GPU | 256 lines of 512 px in 5.1 ms in FP16 (12.8 TMAC/s), 13.6 ms in FP32 and 2.98 ms in INT8 (TensorRT 11.4) |
-| `fullerene-3M`, one CPU core | a Latin page in 98 ms, every model included, the set's INT8 files on the native backend |
-| `fullerene-10M`, one CPU core | a CJK page in 271 ms |
+The INT8 files are the CPU's path: on a CPU with an int8 dot product (AVX-VNNI, AVX-512 VNNI, Arm's `sdot`) the native backend's int8 kernels run a recognizer faster than ONNX Runtime runs the FP32 file, while its own FP32 path is slower than ONNX Runtime's. Where the int8 products widen to 16 bits (AVX2 without VNNI), one worker reads a page sooner in FP32 and many workers more pages in INT8, the default (`carbon-ocr cpus` says which a CPU is). On an AMD Ryzen Threadripper 3970X, whose AVX2 has no VNNI, `fullerene-1.1-3M` reads 4.19 pages a second greedy on one core in INT8 and 5.01 in FP32, and 114.0 on 30 workers in INT8 ([ENGINE.md](ENGINE.md), section 12).
 
 ## <img src="assets/chip-12.svg" height="22" alt=""> Terms
 

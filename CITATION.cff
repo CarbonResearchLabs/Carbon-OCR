@@ -18,11 +18,11 @@ abstract: >-
 keywords: [ocr, document-understanding, onnx, cuda, tensorrt]
 references:
   - type: software
-    title: "Fullerene 3M: the Latin model set of Carbon-OCR"
+    title: "Fullerene 1.1 3M: the Latin model set of Carbon-OCR, with language models"
     authors:
       - family-names: Vora
         given-names: Karan
         affiliation: Carbon Research Labs
-    url: "https://huggingface.co/CarbonResearchLabs/fullerene-3M"
+    url: "https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M"
     license-url: "https://github.com/CarbonResearchLabs/Carbon-OCR/blob/main/LICENSE-WEIGHTS.md"
-    date-released: 2026-11-03
+    date-released: 2026-11-19

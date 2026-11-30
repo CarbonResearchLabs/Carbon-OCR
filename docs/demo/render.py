@@ -64,7 +64,7 @@ FACE = "".join(
     for fam, wt, f in (("Plex", 300, "IBMPlexSans-Light.woff2"), ("Plex", 400, "IBMPlexSans-Regular.woff2"),
                        ("Plex", 500, "IBMPlexSans-Medium.woff2"), ("Plex", 600, "IBMPlexSans-SemiBold.woff2"),
                        ("PlexMono", 400, "IBMPlexMono-Regular.woff2"), ("PlexMono", 500, "IBMPlexMono-Medium.woff2")))
-FOOT = "github.com/CarbonResearchLabs/Carbon-OCR · huggingface.co/CarbonResearchLabs/fullerene-3M · getcarbonresearch.com"
+FOOT = "github.com/CarbonResearchLabs/Carbon-OCR · huggingface.co/CarbonResearchLabs/fullerene-1.1-3M · getcarbonresearch.com"
 
 
 def css(t):
@@ -161,7 +161,7 @@ def render(t, name, body, w, h):
 def build(theme, t):
     m, mp = M["page"], M["photo"]
     one, six = m["ms"]["1"], m["ms"]["6"]
-    kicker = "<div class='wrap'><div class='kicker'>Carbon Research Labs · Fullerene 3M</div>"
+    kicker = "<div class='wrap'><div class='kicker'>Carbon Research Labs · Fullerene 1.1-3M</div>"
 
     # The page read: its lines in their blocks' colours, numbered in reading order, beside the HTML.
     pw = 1100

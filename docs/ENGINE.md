@@ -2,7 +2,7 @@
 
 **Carbon-OCR reads page images and PDFs with the Fullerene models and gives each page's lines, words, blocks and tables in reading order, with their boxes and confidences.** It is a C++20 library (`carbon/`), a command line (`carbon-ocr`), an HTTP server (`carbon-ocr serve`), a Python module (`carbon_ocr`) and an OCRmyPDF plugin. On a CPU it runs the models on its own int8 kernels or on ONNX Runtime, with a pinned worker per physical core. On an NVIDIA GPU it runs them through TensorRT, with many pages in flight and every model batched across them. On either, a model runs in FP32, FP16 or INT8, from the set's file of that precision.
 
-This document follows a page through the engine, step by step, then covers how the engine spreads its work over CPU cores and serves pages over HTTP, the backends it runs models on and their precisions, the batched GPU pipeline and the options that matter. The models themselves are described in [MODELS.md](MODELS.md). The first Fullerene set, `fullerene-3M`, is out on [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-3M). The speed figures here come from sets with random weights, since speed does not depend on the weights; the engine at work on real pages with the trained set is [DEMO.md](DEMO.md).
+This document follows a page through the engine, step by step, then covers how the engine spreads its work over CPU cores and serves pages over HTTP, the backends it runs models on and their precisions, the batched GPU pipeline and the options that matter. The models themselves are described in [MODELS.md](MODELS.md). The Latin set `fullerene-1.1-3M` is out on [Hugging Face](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M); what it measures on the engine as it is now is in section 12, and the engine at work on three pages is [DEMO.md](DEMO.md).
 
 **Contents**
 
@@ -42,15 +42,15 @@ This document follows a page through the engine, step by step, then covers how t
 Two classes run these steps. `carbon::Engine` (`carbon/engine.h`) reads a list of pages on the CPU, in parallel, or a stream of them (`submit` and `next`, section 8). `carbon::Pipeline` (`carbon/pipeline.h`) reads a stream of pages with every model batched across the pages in flight, on the CPU or a GPU. Both use the same code for every step, and on the CPU a page comes out of the pipeline exactly as it comes out of the engine. `carbon::Server` (`carbon/server.h`) puts either behind HTTP/1.1 (section 8). `carbon/carbon.h` includes the whole public API but the server's, which is a library of its own.
 
 ```shell
-carbon-ocr ocr page.png scan.jpg --set models/fullerene-3M         # text, pages apart by \f
-carbon-ocr ocr report.pdf --set models/fullerene-3M --format json  # boxes, words, blocks
-carbon-ocr ocr scans/*.png --set models/fullerene-3M --device cuda --engine-cache .engines
+carbon-ocr ocr page.png scan.jpg --set models/fullerene-1.1-3M     # text, pages apart by \f
+carbon-ocr ocr report.pdf --set models/fullerene-1.1-3M --format json  # boxes, words, blocks
+carbon-ocr ocr scans/*.png --set models/fullerene-1.1-3M --device cuda --engine-cache .engines
 ```
 
 ```python
 import carbon_ocr
 
-engine = carbon_ocr.Engine("models/fullerene-3M")   # a worker per physical core
+engine = carbon_ocr.Engine("models/fullerene-1.1-3M")   # a worker per physical core
 page = engine.ocr([carbon_ocr.load_image("page.png")])[0]
 print(page["text"])
 ```
@@ -190,7 +190,7 @@ Markdown and HTML write the same text. `carbon-ocr ocr` writes each page as soon
 
 ```shell
 ocrmypdf --plugin tools/ocrmypdf/carbon_ocrmypdf.py \
-    --carbon-set models/fullerene-3M in.pdf out.pdf
+    --carbon-set models/fullerene-1.1-3M in.pdf out.pdf
 ```
 
 ## <img src="assets/chip-08.svg" height="22" alt=""> The CPU layout
@@ -249,7 +249,7 @@ Every model runs through `carbon::Session` (`carbon/session.h`), so a step never
 
 **Precision** (`EngineOptions::precision`, `--precision`, `precision=` in Python): `auto` is the table above; `fp32` runs `<m>.onnx`, `fp16` `<m>.fp16.onnx` on the native backend and `int8` `<m>.int8.onnx`, each an error where the set lacks the file. An FP16 file's tensors are float32 at the session: where the CPU has no FP16 arithmetic (AVX2 with F16C, plain NEON) a layer's weights are widened to FP32 once a run and summed as FP32 (the FP32 kernels' bits), so FP16 runs at native FP32's speed with half the weights' memory; with FP16 arithmetic (AVX-512 FP16, Armv8.2 FP16) products are summed in FP16 at most 64 at a time, then in FP32, and the activations stay FP16 between layers. `order` stays FP32.
 
-**On the GPU** (`carbon::gpu_set_model`), TensorRT's networks are strongly typed, so the precision picks the file it builds: `fp16` `<m>.fp16.onnx`, `fp32` `<m>.onnx` and `int8` `<m>.int8-sym.onnx` (symmetric Q/DQ), each an error where the set lacks the file; `auto` the FP16 file where the set has it, else the FP32 one. The recognizer at `auto` and `fp16` runs its trunk and the fused CTC head (section 5) from `<rec>.features.fp16.onnx` and `<rec>.head.bin` (at `fp16`, an error where the set lacks them). At `int8` it runs `<rec>.int8-sym.onnx` whole, and otherwise (`fp32`, `auto` without those files, or `fused_head` off) `<rec>.onnx` whole, its logits decoded on the device. The stages' buffers and kernels take each model's inputs and outputs in FP16 or FP32, as its file has them. `fullerene-3M` ships its FP32 and FP16 files, so on a GPU it runs at `auto`, `fp16` and `fp32`.
+**On the GPU** (`carbon::gpu_set_model`), TensorRT's networks are strongly typed, so the precision picks the file it builds: `fp16` `<m>.fp16.onnx`, `fp32` `<m>.onnx` and `int8` `<m>.int8-sym.onnx` (symmetric Q/DQ), each an error where the set lacks the file; `auto` the FP16 file where the set has it, else the FP32 one. The recognizer at `auto` and `fp16` runs its trunk and the fused CTC head (section 5) from `<rec>.features.fp16.onnx` and `<rec>.head.bin` (at `fp16`, an error where the set lacks them). At `int8` it runs `<rec>.int8-sym.onnx` whole, and otherwise (`fp32`, `auto` without those files, or `fused_head` off) `<rec>.onnx` whole, its logits decoded on the device. The stages' buffers and kernels take each model's inputs and outputs in FP16 or FP32, as its file has them. `fullerene-1.1-3M` ships its FP32, FP16 and symmetric INT8 files, so on a GPU it runs at `auto`, `fp16`, `fp32` and `int8`.
 
 `EngineOptions::order_model` names another order model: a `.bin` file runs natively, an ONNX file on ONNX Runtime. On a CPU with an int8 dot product (AVX-VNNI, AVX-512 VNNI, Arm's `sdot`) the native int8 recognizer runs about 2.5 times as fast as ONNX Runtime in FP32 on one core, and a native FP32 run is slower than ONNX Runtime's, so the int8 files are the CPU's path. Where the int8 products widen to 16 bits (AVX2 without VNNI: `cpu::int8_widens`), INT8 is no faster than FP32 an instruction and wins by its smaller memory traffic alone: one worker reads a page sooner in FP32, many workers more pages in INT8, so `auto` stays INT8 and `--precision fp32` is the one-worker latency choice there. `carbon-ocr cpus` says which a CPU is. ONNX Runtime sessions keep their memory arena on (`SessionOptions::cpu_arena`): a session reuses its runs' activation memory, which grows to the largest batch it has run, a size the width buckets bound.
 
@@ -390,23 +390,3 @@ The text layer's checks are `TextLayerRule` (`min_chars` 4, `max_bad` 0.02, `max
 | on the CPU, 8 and 30 workers | 900 of OmniParseBench 1.8's pages (662 PDFs, 238 images) through `carbon-ocr ocr`, a worker per core, each page's JSON with its HTML and markdown, sustained over about four minutes of passes: greedy 38.1 pages a second on 8 workers and 114.0 on 30; with the 7-gram 35.6 and 105.1 |
 | on one CPU core | the same pages, one worker reading one page after another for three minutes after a minute's warm-up: greedy 4.19 pages a second (a median page of 168 ms), 3.95 with the 7-gram (176 ms); greedy with `--precision fp32`, 5.01, since the 3970X's int8 products widen |
 | on the GPU | the batched pipeline with the FP16 files on TensorRT, the same 900 pages, sustained: greedy 219.6 pages a second on one RTX A6000 and 227.7 on two (a process on each), with the 7-gram 204.2 and 206.9; rendering the PDF pages on the CPU caps the mix, whose 238 image pages alone run at about 415 a second on one; one page at a time, 23.0 pages a second greedy (18.6 with the 7-gram) |
-
-**Earlier measurements.** The trained `fullerene-3M`'s rows: on a desktop, a virtual machine with 8 CPUs of an Intel Core i5-13600KF, and an RTX 4060 Ti (16 GB), Linux, 18 November 2026, on the engine of that date and the OmniParseBench before 1.8; Tesseract 5.5 was measured on the same machine. The kernels' rows below them: on a laptop with an Intel Core i7-13620H (6 P-cores, 4 E-cores) and an RTX 4060 Laptop GPU, 27 to 30 October 2026, with random weights, since speed does not depend on them; their page timings are `carbon-ocr pages`, which runs a set's files the way the CPU engine runs a page.
-
-| what | measured |
-|---|---|
-| the trained `fullerene-3M`, end to end | OmniParseBench, all 2,937 pages: a headline of 53.0 against Tesseract 5.5's 5.9, tables 49.7 (its default precision: on the CPU the INT8 recognizer and orientation model on the engine's own kernels, det and order in FP32 on ONNX Runtime; the engine's HTML and layout blocks graded); FP32 53.2, with det's INT8 file too (`--precision int8`; on the CPU `order` runs in FP32 at every precision) 51.4; 9.34 pages a second on one core against 0.92, 51.1 in eight processes against 6.00 (with det's INT8 file too: 11.12 and 65.7; FP32: 5.15 and 30.6) |
-| the trained `fullerene-3M`, in one process | 8 workers with 16 pages in flight (`Engine::submit` and `next`): 48.2 pages a second on 300 pages, 53.2 sustained over five minutes after a minute's warm-up (with det's INT8 file too: 58.3 and 63.5; FP32: 30.5 and 30.8); one page at a time on 8 workers, 22.6 pages a second, the median page 36 ms |
-| `fullerene-3M` served over HTTP | `carbon-ocr serve` on the CPU's 8 workers, 300 OmniParseBench pages sent over 32 connections and answered as JSON: 56.6 pages a second, each page's file read and decoded on the way; `carbon-ocr ocr` on the same pages, 8 workers, 36.3, run on batches of 64 pages with the models loaded for each |
-| `fullerene-3M` on the GPU | OmniParseBench through `carbon-ocr serve --device cuda` on the RTX 4060 Ti (its FP16 files on TensorRT 11.4, pages of tiny text detected again, 32 pages in flight, detection batched 2 pages at most): a headline of 53.4, 209.9 pages a second sustained over five minutes. In INT8 (`--precision int8`, symmetric files that fail their gates): 50.1, 202.1 pages a second sustained (223.8 in a single pass over the benchmark, against FP16's 194.3), the recognizer whole without the fused CTC head |
-| `fullerene-3M` on olmOCR-Bench and OmniDocBench | each by its own grader against Tesseract 5.5, the pages read as images: olmOCR-Bench's 1,403 PDFs 47.0 ± 1.0 to 34.2 (tables 54.3 to 0.5, running headers and footers left out 73.9 to 40.1, multi-column pages 68.7 to 52.3, long tiny text 63.8 to 60.6; Tesseract ahead on old scans, 20.7 to 15.6; math 0 for both); OmniDocBench v1.6's 755 English pages, tables 51.1 TEDS to none, text edit distance 0.164 to Tesseract's 0.129, reading order 0.287 to 0.253 (Tesseract's runs of 5 November) |
-| `fullerene-3M` in FP16 on the CPU | the FP16 files: OmniParseBench's headline 53.4; 3.55 pages a second on one core against FP32's 5.15 (a CPU without FP16 arithmetic widens the weights to FP32) |
-| `fullerene-3M` on PDFs, through `carbon-ocr ocr` | each PDF page from its text layer where the layer passes its checks (its words in the detector's lines), by OCR otherwise, at 200 dpi: OmniParseBench 58.8 (text 36.8, tables 55.5, layout 84.0), olmOCR-Bench 48.1 (tables 59.8) |
-| `rec-latin` on one CPU core | 8 lines of 512 px in 11.4 ms in int8 on the engine's own kernels; 16 lines in 65 ms on ONNX Runtime 1.31 in FP32 (AVX2), 62 GMAC/s, about 80% of the core's peak |
-| `fullerene-3M` on one CPU core | a Latin page in 98 ms, every model included, the set's int8 files on the engine's own kernels: 10.2 pages a second per core |
-| `fullerene-10M` on one CPU core | a CJK page in 271 ms |
-| across CPU cores | no loss per clock cycle up to 4 workers; 47.4 pages a second on 10 workers, where the laptop's power limit lowers its clock as cores load |
-| one page alone | 40 ms on the 6 P-cores, 129 ms on one |
-| `rec-latin` on the GPU | 256 lines of 512 px on device buffers in 5.1 ms in FP16 (12.8 TMAC/s), 13.6 ms in FP32 and 2.98 ms in INT8 (TensorRT 11.4, CUDA 13.4.1) |
-| the fused CTC head | 1.6 to 2.1 times as fast as the cuBLAS GEMM and argmax it replaces, and it never writes the logits |
-| CUDA graphs | one 224-px line in 0.164 ms instead of 0.242 ms |

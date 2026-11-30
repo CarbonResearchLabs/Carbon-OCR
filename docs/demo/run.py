@@ -2,7 +2,7 @@
 
     python docs/demo/run.py SET [OUT]
 
-SET is a model set's folder (fullerene-3M from Hugging Face, for instance); OUT defaults to docs/demo/out.
+SET is a model set's folder (fullerene-1.1-3M from Hugging Face, for instance); OUT defaults to docs/demo/out.
 The pages are invented, so their text is known word for word: page.html, a page of an annual report, and
 tables.html, a page of two tables; headless Chrome prints each at twice its size (set CHROME to the browser if
 it is not at the Windows default). The photo is page.html's page turned upside down and 2.5 degrees off, under

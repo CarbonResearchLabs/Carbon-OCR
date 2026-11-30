@@ -1,244 +1,150 @@
 {
  "page": {
   "words_truth": 255,
-  "words_read": 261,
-  "words_right": 252,
-  "recall": 0.9882,
-  "precision": 0.9655,
+  "words_read": 258,
+  "words_right": 253,
+  "recall": 0.9922,
+  "precision": 0.9806,
   "missed": [
-   "$41.20",
    "1",
    "sooner."
   ],
   "extra": [
    "sooner.1",
-   "|",
-   "|",
-   "|",
-   "|$41.20",
    "•",
    "•",
    "•",
    "•"
   ],
   "lines": 46,
-  "blocks": 21,
+  "blocks": 22,
   "order": "model",
   "rotation": 0,
   "skew": 0.0,
-  "confidence_mean": 0.9987,
+  "confidence_mean": 0.9977,
   "ms": {
    "1": {
-    "orient": 6.7,
-    "detect": 30.2,
-    "decode": 0.2,
-    "second_pass": 0.0,
-    "recognize": 65.8,
-    "total": 103.8,
-    "load": 0.0,
-    "wall": 103.9
-   },
-   "6": {
-    "orient": 5.6,
-    "detect": 24.2,
+    "orient": 11.9,
+    "detect": 54.0,
     "decode": 0.3,
     "second_pass": 0.0,
-    "recognize": 24.1,
-    "total": 54.4,
+    "recognize": 101.2,
+    "total": 168.9,
     "load": 0.0,
-    "wall": 54.7
+    "wall": 169.2
+   },
+   "6": {
+    "orient": 9.0,
+    "detect": 52.4,
+    "decode": 0.4,
+    "second_pass": 0.0,
+    "recognize": 17.8,
+    "total": 80.9,
+    "load": 0.0,
+    "wall": 81.1
    }
   }
  },
  "photo": {
   "words_truth": 255,
-  "words_read": 259,
-  "words_right": 253,
-  "recall": 0.9922,
-  "precision": 0.9768,
+  "words_read": 257,
+  "words_right": 251,
+  "recall": 0.9843,
+  "precision": 0.9767,
   "missed": [
    "1",
-   "sooner."
+   "A",
+   "Valley",
+   "new"
   ],
   "extra": [
-   "sooner.1",
-   "|",
+   "Anew",
+   "alley",
    "•",
    "•",
    "•",
    "•"
   ],
-  "lines": 46,
-  "blocks": 21,
+  "lines": 47,
+  "blocks": 23,
   "order": "model",
   "rotation": 180,
   "skew": -2.5,
-  "confidence_mean": 0.9996,
+  "confidence_mean": 0.9985,
   "ms": {
    "1": {
-    "orient": 16.5,
-    "detect": 31.5,
-    "decode": 0.3,
-    "second_pass": 0.0,
-    "recognize": 65.3,
-    "total": 114.5,
-    "load": 0.0,
-    "wall": 114.7
-   },
-   "6": {
-    "orient": 14.1,
-    "detect": 12.0,
+    "orient": 108.8,
+    "detect": 56.8,
     "decode": 0.4,
     "second_pass": 0.0,
-    "recognize": 12.3,
-    "total": 39.5,
+    "recognize": 106.3,
+    "total": 274.2,
     "load": 0.0,
-    "wall": 39.8
+    "wall": 274.4
+   },
+   "6": {
+    "orient": 103.7,
+    "detect": 56.6,
+    "decode": 0.5,
+    "second_pass": 0.0,
+    "recognize": 18.8,
+    "total": 180.2,
+    "load": 0.0,
+    "wall": 180.5
    }
   }
  },
  "tables": {
   "words_truth": 173,
-  "words_read": 180,
-  "words_right": 171,
-  "recall": 0.9884,
-  "precision": 0.95,
-  "missed": [
-   "fixed",
-   "served"
-  ],
-  "extra": [
-   "d",
-   "fixed|",
-   "served|",
-   "|",
-   "|",
-   "|",
-   "|",
-   "|",
-   "|"
-  ],
-  "lines": 85,
+  "words_read": 173,
+  "words_right": 173,
+  "recall": 1.0,
+  "precision": 1.0,
+  "missed": [],
+  "extra": [],
+  "lines": 84,
   "blocks": 10,
   "order": "model",
   "rotation": 0,
   "skew": 0.0,
-  "confidence_mean": 0.9983,
+  "confidence_mean": 0.9952,
   "ms": {
    "1": {
-    "orient": 7.1,
-    "detect": 30.2,
-    "decode": 0.2,
+    "orient": 11.2,
+    "detect": 54.1,
+    "decode": 0.3,
     "second_pass": 0.0,
-    "recognize": 55.6,
-    "total": 94.5,
+    "recognize": 82.7,
+    "total": 151.1,
     "load": 0.0,
-    "wall": 94.8
+    "wall": 151.3
    },
    "6": {
-    "orient": 5.0,
-    "detect": 10.6,
-    "decode": 0.2,
+    "orient": 9.0,
+    "detect": 52.5,
+    "decode": 0.3,
     "second_pass": 0.0,
-    "recognize": 13.8,
-    "total": 34.3,
+    "recognize": 14.8,
+    "total": 79.4,
     "load": 0.0,
-    "wall": 34.5
+    "wall": 79.6
    }
   },
   "cells": {
    "tables_truth": 2,
    "tables_read": 2,
    "cells": 73,
-   "exact": 62,
-   "right_but_rule": 10,
+   "exact": 73,
+   "right_but_rule": 0,
    "rows_truth": [
     8,
     5
    ],
    "rows_read": [
-    9,
-    6
+    8,
+    5
    ],
-   "wrong": [
-    [
-     1,
-     0,
-     1,
-     "Homes served",
-     "Homes served| d"
-    ],
-    [
-     1,
-     0,
-     2,
-     "Leaks fixed",
-     "Leaks fixed|"
-    ],
-    [
-     1,
-     0,
-     3,
-     "Hours without water",
-     "Hours without water |"
-    ],
-    [
-     1,
-     1,
-     1,
-     "6,420",
-     "6,420 |"
-    ],
-    [
-     1,
-     3,
-     1,
-     "5,980",
-     "5,980 "
-    ],
-    [
-     1,
-     6,
-     2,
-     "14",
-     "14 |"
-    ],
-    [
-     1,
-     7,
-     1,
-     "29,470",
-     "29,470 |"
-    ],
-    [
-     1,
-     7,
-     4,
-     "99.9%",
-     "99.9% "
-    ],
-    [
-     2,
-     1,
-     3,
-     "96",
-     "96 |"
-    ],
-    [
-     2,
-     1,
-     4,
-     "1,716",
-     "1,716 |"
-    ],
-    [
-     2,
-     2,
-     3,
-     "71",
-     "71 "
-    ]
-   ]
+   "wrong": []
   }
  }
 }

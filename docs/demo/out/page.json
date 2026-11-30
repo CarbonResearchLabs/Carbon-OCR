@@ -6,509 +6,509 @@
  "lines": [
   {
    "box": [
-    128.45380853009132,
-    107.39012509584427,
-    400.2440422916532,
-    139.34739530086517
+    128.44925223349318,
+    107.13965818285942,
+    400.24859858825135,
+    139.1272932291031
    ],
    "text": "Harbor Valley Water District",
-   "confidence": 0.9997877478599548,
-   "det_score": 0.9679896235466003
+   "confidence": 0.999180018901825,
+   "det_score": 0.9477640986442566
   },
   {
    "box": [
-    1375.4036586293678,
-    109.90589112043381,
-    1573.2689077423133,
-    139.02106136083603
+    1375.7369889260544,
+    111.64470240473747,
+    1572.935577445627,
+    138.5384365916252
    ],
    "text": "Annual Report 2026",
-   "confidence": 0.9999569058418274,
-   "det_score": 0.9895241856575012
+   "confidence": 0.9997124671936035,
+   "det_score": 0.9673672914505005
   },
   {
    "box": [
-    125.69723474090227,
-    198.9202469587326,
-    1064.9475187357095,
-    277.8941750526428
+    125.978138727123,
+    201.22528672218323,
+    1068.9649712602347,
+    278.32716703414917
    ],
    "text": "Clean Water for a Growing Valley",
-   "confidence": 0.9999474883079529,
-   "det_score": 0.9748938083648682
+   "confidence": 0.9981661438941956,
+   "det_score": 0.9321383237838745
   },
   {
    "box": [
-    126.66672201433916,
-    274.77053850889206,
-    733.004580134839,
-    318.63761246204376
+    127.12062753708713,
+    276.0457307100296,
+    736.8490311228369,
+    316.8878108263016
    ],
    "text": "A year of new pipes, cleaner rivers and lower bills",
-   "confidence": 0.9996829032897949,
-   "det_score": 0.9326947927474976
+   "confidence": 0.99919593334198,
+   "det_score": 0.9169325828552246
   },
   {
    "box": [
-    130.88998632997686,
-    369.744074344635,
-    500.96842074966906,
-    414.111590385437
+    127.0706890506479,
+    373.24695587158203,
+    500.48936151825217,
+    414.4218444824219
    ],
    "text": "A record year for repairs",
-   "confidence": 0.9999845027923584,
-   "det_score": 0.9105391502380371
+   "confidence": 0.9997683167457581,
+   "det_score": 0.954544723033905
   },
   {
    "box": [
-    127.84617196142146,
-    425.6614416837692,
-    813.4939038919287,
-    461.66822612285614
+    127.51419810067235,
+    423.1565594673157,
+    818.1242342634237,
+    461.3757401704788
    ],
    "text": "This year the district replaced more old pipe than in any year",
-   "confidence": 0.9999762773513794,
-   "det_score": 0.9810035824775696
+   "confidence": 0.9943763613700867,
+   "det_score": 0.9157090187072754
   },
   {
    "box": [
-    127.98764958243002,
-    465.17333686351776,
-    817.650782781666,
-    500.2372622489929
+    127.92487230071828,
+    464.40668404102325,
+    817.7135600633777,
+    499.88898038864136
    ],
    "text": "since it was founded. Crews worked through the spring floods",
-   "confidence": 0.9999467730522156,
-   "det_score": 0.9831233620643616
+   "confidence": 0.999380350112915,
+   "det_score": 0.9568893909454346
   },
   {
    "box": [
-    127.78622806901123,
-    503.50912511348724,
-    817.8522042950848,
-    539.9153977632523
+    128.14018529224035,
+    504.7910541296005,
+    817.4982470718558,
+    538.8384252786636
    ],
    "text": "and the dry summer to keep water flowing to every home on",
-   "confidence": 0.999667227268219,
-   "det_score": 0.9849936366081238
+   "confidence": 0.9997729063034058,
+   "det_score": 0.9712932705879211
   },
   {
    "box": [
-    128.1235145347007,
-    543.4665352106094,
-    391.97762326555215,
-    577.6250064373016
+    128.23315587869638,
+    543.9238846302032,
+    391.86798192155646,
+    577.3516654968262
    ],
    "text": "the east side of the river.",
-   "confidence": 0.9999716281890869,
-   "det_score": 0.9839828610420227
+   "confidence": 0.9994893074035645,
+   "det_score": 0.9735006093978882
   },
   {
    "box": [
-    127.60073945133483,
-    599.9304533004761,
-    818.0376929127611,
-    637.5728905200958
+    127.91740022025127,
+    601.1107563972473,
+    817.7210321438448,
+    636.642849445343
    ],
    "text": "Leaks fell by a third across the network. The money saved on",
-   "confidence": 0.9999499320983887,
-   "det_score": 0.9028241038322449
+   "confidence": 0.9985767006874084,
+   "det_score": 0.9076402187347412
   },
   {
    "box": [
-    127.5206568509378,
-    638.023453950882,
-    818.1177755131582,
-    676.1995911598206
+    127.77803288398289,
+    638.494998216629,
+    817.8603994801132,
+    674.9558866024017
    ],
    "text": "lost water went back into repairs, and the district kept its rates",
-   "confidence": 0.9998390078544617,
-   "det_score": 0.8838568925857544
+   "confidence": 0.9996692538261414,
+   "det_score": 0.8760563731193542
   },
   {
    "box": [
-    127.67617844148772,
-    677.5348246097565,
-    474.093733062937,
-    714.6745085716248
+    127.84257119585077,
+    678.2389938831329,
+    478.22569681931986,
+    714.2697751522064
    ],
    "text": "flat for the second year in a row.",
-   "confidence": 0.9999526143074036,
-   "det_score": 0.8845202922821045
+   "confidence": 0.9993807673454285,
+   "det_score": 0.8756945133209229
   },
   {
    "box": [
-    126.66923320398921,
-    735.381281375885,
-    389.13354808551776,
-    779.2316198348999
+    127.61533927676348,
+    739.7436559200287,
+    388.1874420127434,
+    777.2887945175171
    ],
    "text": "What we finished",
-   "confidence": 0.9999390840530396,
-   "det_score": 0.9219798445701599
+   "confidence": 0.999596893787384,
+   "det_score": 0.9836069345474243
   },
   {
    "box": [
-    136.0443805834436,
-    788.5050177574158,
-    753.7154171409559,
-    827.1675825119019
+    136.08919338993115,
+    788.660603761673,
+    753.6706043344683,
+    827.024519443512
    ],
    "text": "\u2022 Twelve miles of new main under Mill Road and Cedar",
-   "confidence": 0.9985975027084351,
-   "det_score": 0.8895785212516785
+   "confidence": 0.9946874380111694,
+   "det_score": 0.8944019675254822
   },
   {
    "box": [
-    166.4035828948473,
-    829.656171798706,
-    250.53699864750413,
-    866.5146470069885
+    166.98577552920796,
+    831.573098897934,
+    249.95480601314347,
+    864.5516276359558
    ],
    "text": "Avenue.",
-   "confidence": 0.9999184608459473,
-   "det_score": 0.9838189482688904
+   "confidence": 0.9989186525344849,
+   "det_score": 0.967915415763855
   },
   {
    "box": [
-    139.81146676199774,
-    872.2943425178528,
-    569.4173575110742,
-    914.4974887371063
+    136.49320715748706,
+    874.7384130954742,
+    568.4372606048391,
+    910.4098320007324
    ],
    "text": "\u2022 A second pump at the north reservoir.",
-   "confidence": 0.992010235786438,
-   "det_score": 0.9207526445388794
+   "confidence": 0.9947831034660339,
+   "det_score": 0.9682993292808533
   },
   {
    "box": [
-    139.9373951753985,
-    916.7643368244171,
-    586.484855140657,
-    958.1282496452332
+    140.3767771184369,
+    917.8734362125397,
+    586.0454731976188,
+    956.3091456890106
    ],
    "text": "\u2022 Smart meters for four thousand homes.",
-   "confidence": 0.9997262954711914,
-   "det_score": 0.9017345905303955
+   "confidence": 0.9946239590644836,
+   "det_score": 0.8993586301803589
   },
   {
    "box": [
-    140.07619189854367,
-    963.7840926647186,
-    650.8214060787003,
-    1004.2230129241943
+    136.63064621492524,
+    965.1601076126099,
+    649.9685952515729,
+    999.9155819416046
    ],
    "text": "\u2022 A new lab for testing river water every week.",
-   "confidence": 0.999629557132721,
-   "det_score": 0.920387327671051
+   "confidence": 0.9971060752868652,
+   "det_score": 0.9112296104431152
   },
   {
    "box": [
-    126.63026426293605,
-    1022.8935301303864,
-    328.9955258761284,
-    1067.003571987152
+    126.97233699215045,
+    1022.9752898216248,
+    328.653453146914,
+    1064.8056328296661
    ],
    "text": "Water quality",
-   "confidence": 0.9999932050704956,
-   "det_score": 0.939586341381073
+   "confidence": 0.9998313188552856,
+   "det_score": 0.9368101954460144
   },
   {
    "box": [
-    127.3707528482044,
-    1075.559425354004,
-    813.9693230051457,
-    1114.7345781326294
+    127.70247583594242,
+    1076.8008351325989,
+    817.9359565281536,
+    1113.765263557434
    ],
    "text": "Every sample taken this year met the state standard. The new",
-   "confidence": 0.9999675750732422,
-   "det_score": 0.9149395823478699
+   "confidence": 0.9996390342712402,
+   "det_score": 0.8416527509689331
   },
   {
    "box": [
-    127.44859234873775,
-    1115.2809977531433,
-    818.1898400153582,
-    1153.9373993873596
+    127.66670429601078,
+    1115.5825972557068,
+    817.9717280680852,
+    1152.7854204177856
    ],
    "text": "lab now tests the river each week instead of each month, so",
-   "confidence": 0.9999372363090515,
-   "det_score": 0.8986193537712097
+   "confidence": 0.9986205101013184,
+   "det_score": 0.870284914970398
   },
   {
    "box": [
-    127.41197472727856,
-    1158.299446105957,
-    487.25300630938386,
-    1197.1998810768127
+    127.70812293823087,
+    1158.8205575942993,
+    486.95685809843155,
+    1195.7473516464233
    ],
    "text": "problems are found days sooner.1",
-   "confidence": 0.9991793036460876,
-   "det_score": 0.9504485130310059
+   "confidence": 0.9967808127403259,
+   "det_score": 0.9402822852134705
   },
   {
    "box": [
-    889.0675767785227,
-    357.9050153493881,
-    1002.2092879496693,
-    391.16406440734863
+    893.3850193144247,
+    358.3073228597641,
+    1002.1902019245133,
+    391.4391756057739
    ],
-   "text": "| Measure",
-   "confidence": 0.9932878017425537,
-   "det_score": 0.9341744780540466
+   "text": "Measure",
+   "confidence": 0.9992300868034363,
+   "det_score": 0.9199811816215515
   },
   {
    "box": [
-    1279.692332078473,
-    355.3891509771347,
-    1342.3051394765203,
-    392.15157330036163
+    1284.0565501332433,
+    355.7230085134506,
+    1342.2392779324962,
+    392.0465052127838
    ],
    "text": "2025",
-   "confidence": 0.9999909400939941,
-   "det_score": 0.8654789328575134
+   "confidence": 0.9993150234222412,
+   "det_score": 0.8701905608177185
   },
   {
    "box": [
-    1430.2204363566132,
-    355.2429735660553,
-    1492.6619909505928,
-    391.43474996089935
+    1435.059699674623,
+    358.34866166114807,
+    1492.1210841433287,
+    390.9356355667114
    ],
    "text": "2026",
-   "confidence": 0.9999650716781616,
-   "det_score": 0.8601551055908203
+   "confidence": 0.9999303817749023,
+   "det_score": 0.8347746729850769
   },
   {
    "box": [
-    893.6978677973885,
-    406.92827701568604,
-    1143.7231182961636,
-    437.9751920700073
+    897.5766121421842,
+    404.7397792339325,
+    1144.142730462114,
+    438.5831445455551
    ],
    "text": "Miles of pipe replaced",
-   "confidence": 0.999980628490448,
-   "det_score": 0.9428829550743103
+   "confidence": 0.9993265867233276,
+   "det_score": 0.9160571098327637
   },
   {
    "box": [
-    1289.2533074920307,
-    407.55052268505096,
-    1319.849094530725,
-    437.8867447376251
+    1289.052653354881,
+    407.3661208152771,
+    1320.0497486678748,
+    439.0395760536194
    ],
    "text": "7.5",
-   "confidence": 0.9998554587364197,
-   "det_score": 0.9194604158401489
+   "confidence": 0.9960441589355469,
+   "det_score": 0.9170370101928711
   },
   {
    "box": [
-    1435.4878562801857,
-    407.6340854167938,
-    1487.3945710270202,
-    437.3676657676697
+    1439.9650606524326,
+    408.74190628528595,
+    1487.2157231655192,
+    437.2835785150528
    ],
    "text": "12.0",
-   "confidence": 0.9999365210533142,
-   "det_score": 0.8515537977218628
+   "confidence": 0.9763870239257812,
+   "det_score": 0.8905820250511169
   },
   {
    "box": [
-    893.56195857341,
-    453.4936994314194,
-    1066.4886103267163,
-    485.44636368751526
+    893.118164216824,
+    450.6050646305084,
+    1066.9324046833024,
+    485.51533818244934
    ],
-   "text": "| Leaks reported",
-   "confidence": 0.9905062913894653,
-   "det_score": 0.894564151763916
+   "text": "Leaks reported",
+   "confidence": 0.9998465776443481,
+   "det_score": 0.8751164078712463
   },
   {
    "box": [
-    1284.9830438394463,
-    454.7343224287033,
-    1328.4177146940556,
-    484.8833233118057
+    1284.5952728695875,
+    452.78598964214325,
+    1328.8054856639142,
+    485.5192393064499
    ],
    "text": "318",
-   "confidence": 0.9999540448188782,
-   "det_score": 0.9213055968284607
+   "confidence": 0.998753547668457,
+   "det_score": 0.9045354723930359
   },
   {
    "box": [
-    1431.3780087014065,
-    454.49235439300537,
-    1474.310992562816,
-    482.96964168548584
+    1435.5311048196631,
+    454.88685965538025,
+    1478.754609466051,
+    484.3322157859802
    ],
    "text": "211",
-   "confidence": 0.9999985694885254,
-   "det_score": 0.9762294292449951
+   "confidence": 0.9988799691200256,
+   "det_score": 0.8859648704528809
   },
   {
    "box": [
-    893.545966648724,
-    500.432088971138,
-    1075.1013152728942,
-    532.4913293123245
+    897.5545648316819,
+    498.8964229822159,
+    1075.3910736006821,
+    532.8867197036743
    ],
    "text": "Samples tested",
-   "confidence": 0.9999727010726929,
-   "det_score": 0.9568106532096863
+   "confidence": 0.999221920967102,
+   "det_score": 0.8540902733802795
   },
   {
    "box": [
-    1285.0662746501782,
-    501.06413662433624,
-    1349.826266437053,
-    530.6584566831589
+    1284.204909545281,
+    498.00549149513245,
+    1350.6876315419502,
+    533.3402663469315
    ],
    "text": "1,040",
-   "confidence": 0.9997137784957886,
-   "det_score": 0.9692628383636475
+   "confidence": 0.9915695190429688,
+   "det_score": 0.8351439833641052
   },
   {
    "box": [
-    1431.3398022175436,
-    501.3564258813858,
-    1500.139338111154,
-    530.08833527565
+    1435.2580566020438,
+    500.9653300046921,
+    1500.5194402373997,
+    532.2303801774979
    ],
    "text": "4,380",
-   "confidence": 0.9999945163726807,
-   "det_score": 0.9701652526855469
+   "confidence": 0.9997312426567078,
+   "det_score": 0.8839974403381348
   },
   {
    "box": [
-    884.6412405985797,
-    545.7805573940277,
-    1126.9896064304971,
-    579.892510175705
+    897.5072285378476,
+    545.6241190433502,
+    1127.0186880234671,
+    579.9298822879791
    ],
-   "text": "| Average monthly bill",
-   "confidence": 0.997011661529541,
-   "det_score": 0.9181461930274963
+   "text": "Average monthly bill",
+   "confidence": 0.9982487559318542,
+   "det_score": 0.8950691223144531
   },
   {
    "box": [
-    1280.2710862768586,
-    545.516887307167,
-    1363.2181678318643,
-    578.4222781658173
+    1284.4893552681285,
+    545.6098914146423,
+    1363.2982553513402,
+    579.049015045166
    ],
    "text": "$41.20",
-   "confidence": 0.9999313354492188,
-   "det_score": 0.9000137448310852
+   "confidence": 0.9962277412414551,
+   "det_score": 0.8458504676818848
   },
   {
    "box": [
-    1426.7354839339416,
-    546.5099692344666,
-    1513.3403694162478,
-    577.2809207439423
+    1439.5136712384133,
+    545.8932965993881,
+    1513.457251644014,
+    577.4431943893433
    ],
-   "text": "|$41.20",
-   "confidence": 0.9790067672729492,
-   "det_score": 0.9614642262458801
+   "text": "$41.20",
+   "confidence": 0.9926648736000061,
+   "det_score": 0.9107146859169006
   },
   {
    "box": [
-    885.154605484491,
-    593.1842625141144,
-    1238.2335108239793,
-    623.8749623298645
+    885.2263748419721,
+    593.791788816452,
+    1242.460097977244,
+    624.004191160202
    ],
    "text": "Table 1. The district's year at a glance.",
-   "confidence": 0.9999111890792847,
-   "det_score": 0.9327585101127625
+   "confidence": 0.9992202520370483,
+   "det_score": 0.8945509195327759
   },
   {
    "box": [
-    885.6434241679465,
-    897.3533928394318,
-    1465.557587210056,
-    924.7864246368408
+    880.4493329497866,
+    893.6846315860748,
+    1470.7516784282157,
+    927.0871698856354
    ],
    "text": "Figure 1. The north reservoir after the new pump was installed.",
-   "confidence": 0.9999778270721436,
-   "det_score": 0.9966880679130554
+   "confidence": 0.998243510723114,
+   "det_score": 0.9384920001029968
   },
   {
    "box": [
-    883.8388995183855,
-    947.0225691795349,
-    1110.598521467708,
-    986.4816188812256
+    883.5134434368456,
+    945.2963709831238,
+    1110.9239775492476,
+    986.9243800640106
    ],
    "text": "Looking ahead",
-   "confidence": 0.9999637603759766,
-   "det_score": 0.9431557655334473
+   "confidence": 0.9997898936271667,
+   "det_score": 0.9268174171447754
   },
   {
    "box": [
-    884.6409257775462,
-    999.2500960826874,
-    1574.0189983691034,
-    1033.3641469478607
+    884.604839416581,
+    998.9143371582031,
+    1574.0550847300685,
+    1033.2688808441162
    ],
    "text": "Next year the district will finish the west side mains and open",
-   "confidence": 0.9995148777961731,
-   "det_score": 0.9822191596031189
+   "confidence": 0.9985322952270508,
+   "det_score": 0.9651857018470764
   },
   {
    "box": [
-    884.364660482491,
-    1037.3561441898346,
-    1569.9969071534128,
-    1073.3113288879395
+    884.8469958202877,
+    1039.0852272510529,
+    1573.812928326362,
+    1071.8259513378143
    ],
    "text": "the river trail beside the treatment plant. Residents can follow",
-   "confidence": 0.9994481801986694,
-   "det_score": 0.9840461611747742
+   "confidence": 0.999078094959259,
+   "det_score": 0.9512391090393066
   },
   {
    "box": [
-    884.492950053643,
-    1076.4969408512115,
-    1234.5968097440814,
-    1111.5971565246582
+    880.5084504369838,
+    1077.3321092128754,
+    1229.9845963392486,
+    1110.340666770935
    ],
    "text": "the work on the district website.",
-   "confidence": 0.9999339580535889,
-   "det_score": 0.9764053821563721
+   "confidence": 0.9997256398200989,
+   "det_score": 0.9587289094924927
   },
   {
    "box": [
-    884.4922121918457,
-    1146.5100526809692,
-    1496.797294761378,
-    1181.6151857376099
+    885.5024925646679,
+    1149.9409437179565,
+    1495.787014388556,
+    1178.3131957054138
    ],
    "text": "1 Results for every sample are posted on the first Monday of each month.",
-   "confidence": 0.9983606338500977,
-   "det_score": 0.9158998727798462
+   "confidence": 0.9977838397026062,
+   "det_score": 0.9572544693946838
   },
   {
    "box": [
-    128.75781496918455,
-    2092.1964049339294,
-    391.34332283106824,
-    2122.127664089203
+    124.66096359619448,
+    2092.929685115814,
+    391.1418176933124,
+    2121.518039703369
    ],
    "text": "harborvalleywater.example",
-   "confidence": 0.9996996521949768,
-   "det_score": 0.8854315876960754
+   "confidence": 0.9976377487182617,
+   "det_score": 0.9074295163154602
   },
   {
    "box": [
-    1499.7847102535359,
-    2091.507840156555,
-    1573.5401949297764,
-    2122.430968284607
+    1500.382260251437,
+    2094.4759726524353,
+    1572.942644931875,
+    2121.4168071746826
    ],
    "text": "Page 3",
-   "confidence": 0.9979110360145569,
-   "det_score": 0.9059666991233826
+   "confidence": 0.9975069165229797,
+   "det_score": 0.8650931715965271
   }
  ],
  "pictures": [
@@ -516,14 +516,14 @@
    885.4614412136535,
    644.53125,
    1573.198482932996,
-   889.453125
+   898.046875
   ]
  ],
  "order": "model",
  "blocks": [
   {
    "label": "Page-Header",
-   "confidence": 0.9839760661125183,
+   "confidence": 0.9743433594703674,
    "lines": [
     0
    ],
@@ -531,7 +531,7 @@
   },
   {
    "label": "Page-Header",
-   "confidence": 0.9969900846481323,
+   "confidence": 0.997218132019043,
    "lines": [
     1
    ],
@@ -539,15 +539,15 @@
   },
   {
    "label": "Section-Header",
-   "confidence": 0.9115772247314453,
+   "confidence": 0.9872742295265198,
    "lines": [
     2
    ],
    "cells": []
   },
   {
-   "label": "Text",
-   "confidence": 0.6527236104011536,
+   "label": "Section-Header",
+   "confidence": 0.7656699419021606,
    "lines": [
     3
    ],
@@ -555,7 +555,7 @@
   },
   {
    "label": "Section-Header",
-   "confidence": 0.9700365662574768,
+   "confidence": 0.8950783014297485,
    "lines": [
     4
    ],
@@ -563,7 +563,7 @@
   },
   {
    "label": "Text",
-   "confidence": 0.8764342665672302,
+   "confidence": 0.9669894576072693,
    "lines": [
     5,
     6,
@@ -574,7 +574,7 @@
   },
   {
    "label": "Text",
-   "confidence": 0.946755588054657,
+   "confidence": 0.9685313105583191,
    "lines": [
     9,
     10,
@@ -584,7 +584,7 @@
   },
   {
    "label": "Section-Header",
-   "confidence": 0.9908796548843384,
+   "confidence": 0.7298469543457031,
    "lines": [
     12
    ],
@@ -592,7 +592,7 @@
   },
   {
    "label": "List-Group",
-   "confidence": 0.9847724437713623,
+   "confidence": 0.893936276435852,
    "lines": [
     13,
     14
@@ -601,7 +601,7 @@
   },
   {
    "label": "List-Group",
-   "confidence": 0.9950742125511169,
+   "confidence": 0.8877913355827332,
    "lines": [
     15
    ],
@@ -609,7 +609,7 @@
   },
   {
    "label": "List-Group",
-   "confidence": 0.998247504234314,
+   "confidence": 0.9274937510490417,
    "lines": [
     16
    ],
@@ -617,7 +617,7 @@
   },
   {
    "label": "List-Group",
-   "confidence": 0.9703208804130554,
+   "confidence": 0.875518262386322,
    "lines": [
     17
    ],
@@ -625,7 +625,7 @@
   },
   {
    "label": "Section-Header",
-   "confidence": 0.935168445110321,
+   "confidence": 0.9467348456382751,
    "lines": [
     18
    ],
@@ -633,7 +633,7 @@
   },
   {
    "label": "Text",
-   "confidence": 0.9414540529251099,
+   "confidence": 0.9715270400047302,
    "lines": [
     19,
     20,
@@ -643,7 +643,7 @@
   },
   {
    "label": "Table",
-   "confidence": 0.9835185408592224,
+   "confidence": 0.9935398697853088,
    "lines": [
     22,
     23,
@@ -659,8 +659,7 @@
     33,
     34,
     35,
-    36,
-    37
+    36
    ],
    "cells": [
     [
@@ -767,19 +766,20 @@
      [
       36
      ]
-    ],
-    [
-     5,
-     0,
-     [
-      37
-     ]
     ]
    ]
   },
   {
    "label": "Caption",
-   "confidence": 0.9536998271942139,
+   "confidence": 0.9935398697853088,
+   "lines": [
+    37
+   ],
+   "cells": []
+  },
+  {
+   "label": "Text",
+   "confidence": 0.5644587874412537,
    "lines": [
     38
    ],
@@ -787,7 +787,7 @@
   },
   {
    "label": "Section-Header",
-   "confidence": 0.6873955726623535,
+   "confidence": 0.854546844959259,
    "lines": [
     39
    ],
@@ -795,7 +795,7 @@
   },
   {
    "label": "Text",
-   "confidence": 0.9748155474662781,
+   "confidence": 0.9519573450088501,
    "lines": [
     40,
     41,
@@ -805,7 +805,7 @@
   },
   {
    "label": "Text",
-   "confidence": 0.9323167204856873,
+   "confidence": 0.8162986636161804,
    "lines": [
     43
    ],
@@ -813,7 +813,7 @@
   },
   {
    "label": "Page-Footer",
-   "confidence": 0.9895978569984436,
+   "confidence": 0.9902723431587219,
    "lines": [
     44
    ],
@@ -821,7 +821,7 @@
   },
   {
    "label": "Page-Footer",
-   "confidence": 0.998142421245575,
+   "confidence": 0.9970166683197021,
    "lines": [
     45
    ],
@@ -830,14 +830,14 @@
  ],
  "second_pass": false,
  "ms": {
-  "orient": 6.724084,
-  "detect": 30.22987,
-  "decode": 0.251096,
+  "orient": 11.905271,
+  "detect": 53.526191,
+  "decode": 0.331274,
   "second_pass": 0.0,
-  "recognize": 65.654972,
-  "total": 103.606916,
+  "recognize": 101.025467,
+  "total": 168.111904,
   "load": 0.0
  },
- "text": "Harbor Valley Water District\nAnnual Report 2026\nClean Water for a Growing Valley\nA year of new pipes, cleaner rivers and lower bills\nA record year for repairs\nThis year the district replaced more old pipe than in any year\nsince it was founded. Crews worked through the spring floods\nand the dry summer to keep water flowing to every home on\nthe east side of the river.\nLeaks fell by a third across the network. The money saved on\nlost water went back into repairs, and the district kept its rates\nflat for the second year in a row.\nWhat we finished\n\u2022 Twelve miles of new main under Mill Road and Cedar\nAvenue.\n\u2022 A second pump at the north reservoir.\n\u2022 Smart meters for four thousand homes.\n\u2022 A new lab for testing river water every week.\nWater quality\nEvery sample taken this year met the state standard. The new\nlab now tests the river each week instead of each month, so\nproblems are found days sooner.1\n| Measure\n2025\n2026\nMiles of pipe replaced\n7.5\n12.0\n| Leaks reported\n318\n211\nSamples tested\n1,040\n4,380\n| Average monthly bill\n$41.20\n|$41.20\nTable 1. The district's year at a glance.\nFigure 1. The north reservoir after the new pump was installed.\nLooking ahead\nNext year the district will finish the west side mains and open\nthe river trail beside the treatment plant. Residents can follow\nthe work on the district website.\n1 Results for every sample are posted on the first Monday of each month.\nharborvalleywater.example\nPage 3\n",
- "html": "<header><p>Harbor Valley Water District</p></header>\n<header><p>Annual Report 2026</p></header>\n<h2>Clean Water for a Growing Valley</h2>\n<p>A year of new pipes, cleaner rivers and lower bills</p>\n<h2>A record year for repairs</h2>\n<p>This year the district replaced more old pipe than in any year since it was founded. Crews worked through the spring floods and the dry summer to keep water flowing to every home on the east side of the river.</p>\n<p>Leaks fell by a third across the network. The money saved on lost water went back into repairs, and the district kept its rates flat for the second year in a row.</p>\n<h2>What we finished</h2>\n<ul><li>Twelve miles of new main under Mill Road and Cedar Avenue.</li></ul>\n<ul><li>A second pump at the north reservoir.</li></ul>\n<ul><li>Smart meters for four thousand homes.</li></ul>\n<ul><li>A new lab for testing river water every week.</li></ul>\n<h2>Water quality</h2>\n<p>Every sample taken this year met the state standard. The new lab now tests the river each week instead of each month, so problems are found days sooner.1</p>\n<table>\n<tr><td>| Measure</td><td>2025</td><td>2026</td></tr>\n<tr><td>Miles of pipe replaced</td><td>7.5</td><td>12.0</td></tr>\n<tr><td>| Leaks reported</td><td>318</td><td>211</td></tr>\n<tr><td>Samples tested</td><td>1,040</td><td>4,380</td></tr>\n<tr><td>| Average monthly bill</td><td>$41.20</td><td>|$41.20</td></tr>\n<tr><td>Table 1. The district's year at a glance.</td><td></td><td></td></tr>\n</table>\n<figure><figcaption>Figure 1. The north reservoir after the new pump was installed.</figcaption></figure>\n<h2>Looking ahead</h2>\n<p>Next year the district will finish the west side mains and open the river trail beside the treatment plant. Residents can follow the work on the district website.</p>\n<p>1 Results for every sample are posted on the first Monday of each month.</p>\n<footer><p>harborvalleywater.example</p></footer>\n<footer><p>Page 3</p></footer>\n"
+ "text": "Harbor Valley Water District\nAnnual Report 2026\nClean Water for a Growing Valley\nA year of new pipes, cleaner rivers and lower bills\nA record year for repairs\nThis year the district replaced more old pipe than in any year\nsince it was founded. Crews worked through the spring floods\nand the dry summer to keep water flowing to every home on\nthe east side of the river.\nLeaks fell by a third across the network. The money saved on\nlost water went back into repairs, and the district kept its rates\nflat for the second year in a row.\nWhat we finished\n\u2022 Twelve miles of new main under Mill Road and Cedar\nAvenue.\n\u2022 A second pump at the north reservoir.\n\u2022 Smart meters for four thousand homes.\n\u2022 A new lab for testing river water every week.\nWater quality\nEvery sample taken this year met the state standard. The new\nlab now tests the river each week instead of each month, so\nproblems are found days sooner.1\nMeasure\n2025\n2026\nMiles of pipe replaced\n7.5\n12.0\nLeaks reported\n318\n211\nSamples tested\n1,040\n4,380\nAverage monthly bill\n$41.20\n$41.20\nTable 1. The district's year at a glance.\nFigure 1. The north reservoir after the new pump was installed.\nLooking ahead\nNext year the district will finish the west side mains and open\nthe river trail beside the treatment plant. Residents can follow\nthe work on the district website.\n1 Results for every sample are posted on the first Monday of each month.\nharborvalleywater.example\nPage 3\n",
+ "html": "<header><p>Harbor Valley Water District</p></header>\n<header><p>Annual Report 2026</p></header>\n<h2>Clean Water for a Growing Valley</h2>\n<h2>A year of new pipes, cleaner rivers and lower bills</h2>\n<h2>A record year for repairs</h2>\n<p>This year the district replaced more old pipe than in any year since it was founded. Crews worked through the spring floods and the dry summer to keep water flowing to every home on the east side of the river.</p>\n<p>Leaks fell by a third across the network. The money saved on lost water went back into repairs, and the district kept its rates flat for the second year in a row.</p>\n<h2>What we finished</h2>\n<ul><li>Twelve miles of new main under Mill Road and Cedar Avenue.</li></ul>\n<ul><li>A second pump at the north reservoir.</li></ul>\n<ul><li>Smart meters for four thousand homes.</li></ul>\n<ul><li>A new lab for testing river water every week.</li></ul>\n<h2>Water quality</h2>\n<p>Every sample taken this year met the state standard. The new lab now tests the river each week instead of each month, so problems are found days sooner.1</p>\n<table>\n<tr><td>Measure</td><td>2025</td><td>2026</td></tr>\n<tr><td>Miles of pipe replaced</td><td>7.5</td><td>12.0</td></tr>\n<tr><td>Leaks reported</td><td>318</td><td>211</td></tr>\n<tr><td>Samples tested</td><td>1,040</td><td>4,380</td></tr>\n<tr><td>Average monthly bill</td><td>$41.20</td><td>$41.20</td></tr>\n</table>\n<figure><figcaption>Table 1. The district's year at a glance.</figcaption></figure>\n<p>Figure 1. The north reservoir after the new pump was installed.</p>\n<h2>Looking ahead</h2>\n<p>Next year the district will finish the west side mains and open the river trail beside the treatment plant. Residents can follow the work on the district website.</p>\n<p>1 Results for every sample are posted on the first Monday of each month.</p>\n<footer><p>harborvalleywater.example</p></footer>\n<footer><p>Page 3</p></footer>\n"
 }
