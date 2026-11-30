@@ -72,12 +72,12 @@ A Latin page is 10.8 GMAC, and 77% of that is recognition. That is why the recog
 
 ## <img src="docs/assets/chip-04.svg" height="22" alt=""> Measured so far
 
-**The engine as it is now** (Carbon-OCR from 28 November 2026 on): [`fullerene-1.1-3M`](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M) in the setting its model card gives, on every page of three benchmarks, each graded by its own grader. On the CPU it reads its INT8 files (`order` in FP32) with the 7-gram (`--lm-mode ngram`); on the GPU, its FP16 files on TensorRT with the 7-gram. OmniParseBench's pages (2,149 PDFs and 788 images) are read through `carbon-ocr ocr` as you would run it: a PDF page from its text layer where the layer passes its checks, its pictures by OCR, and by OCR otherwise. The engine's rules were tuned on OmniParseBench. olmOCR-Bench and OmniDocBench were held out, only graded, to check that what helps one benchmark holds on pages it was not tuned on. Tesseract 5.5, with its defaults, was not run on OmniParseBench 1.8; on the other two it read the same pages, and accuracy does not depend on the machine.
+**The engine as it is now** (Carbon-OCR from 28 November 2026 on; its GPU path from 29 November): [`fullerene-1.1-3M`](https://huggingface.co/CarbonResearchLabs/fullerene-1.1-3M) in the setting its model card gives, on every page of three benchmarks, each graded by its own grader. On the CPU it reads its INT8 files (`order` in FP32) with the 7-gram (`--lm-mode ngram`); on the GPU, its FP16 files on TensorRT with the 7-gram. OmniParseBench's pages (2,149 PDFs and 788 images) are read through `carbon-ocr ocr` as you would run it: a PDF page from its text layer where the layer passes its checks, its pictures by OCR, and by OCR otherwise. The engine's rules were tuned on OmniParseBench. olmOCR-Bench and OmniDocBench were held out, only graded, to check that what helps one benchmark holds on pages it was not tuned on. Tesseract 5.5, with its defaults, was not run on OmniParseBench 1.8; on the other two it read the same pages, and accuracy does not depend on the machine.
 
 | benchmark | `fullerene-1.1-3M`, CPU | `fullerene-1.1-3M`, GPU | Tesseract 5.5 |
 |---|---|---|---|
-| OmniParseBench 1.8, all 2,937 pages: headline | **63.74** | **63.97** | not run |
-| OmniParseBench 1.8: text, tables, layout | 40.80, 63.00, 87.43 | 41.12, 63.20, 87.60 | not run |
+| OmniParseBench 1.8, all 2,937 pages: headline | **63.74** | **63.98** | not run |
+| OmniParseBench 1.8: text, tables, layout | 40.80, 63.00, 87.43 | 41.09, 63.26, 87.60 | not run |
 | olmOCR-Bench, 1,403 PDFs read as images | **52.7** ± 0.9 | not run | 34.2 ± 1.0 |
 | olmOCR-Bench, read as PDFs | **52.7** | not run | not run |
 | OmniDocBench v1.6, 755 English pages: text (edit distance, lower is better) | 0.147 | not run | **0.129** |
@@ -89,7 +89,7 @@ Where `fullerene-1.1-3M` loses: Tesseract reads OmniDocBench's plain text better
 **Speed**, on an AMD Ryzen Threadripper 3970X (Zen 2, 32 cores) with two RTX A6000s, Linux, nothing else running: `fullerene-1.1-3M` on 900 of OmniParseBench 1.8's pages (662 PDFs, 238 images) through `carbon-ocr ocr`, each page's JSON with its HTML and markdown. Tesseract was not timed on this machine, so no speed ratio is given against it.
 - **114.0 pages a second on 30 workers**, greedy, sustained over about four minutes of passes; 105.1 with the 7-gram. On 8 workers, 38.1 and 35.6.
 - **4.19 pages a second on one core**, greedy (a median page of 168 ms); 3.95 with the 7-gram. The 3970X's AVX2 has no VNNI, so its int8 products widen to 16 bits and one worker reads a page sooner in FP32: 5.01 pages a second with `--precision fp32`. Many workers read more pages in INT8, the default; `carbon-ocr cpus` says which a CPU is.
-- **216.6 pages a second on one RTX A6000**, greedy, the batched pipeline with the FP16 files on TensorRT, sustained; 201.0 with the 7-gram. On two A6000s, a process on each, 221.9 together (204.8 with the 7-gram): rendering the PDF pages on the CPU caps the mix, whose 238 image pages alone run at about 345 a second on one. One page at a time, 19.9 pages a second (about 50 ms a page).
+- **219.6 pages a second on one RTX A6000**, greedy, the batched pipeline with the FP16 files on TensorRT, sustained; 204.2 with the 7-gram. On two A6000s, a process on each, 227.7 together (206.9 with the 7-gram): rendering the PDF pages on the CPU caps the mix, whose 238 image pages alone run at about 415 a second on one. One page at a time, 23.0 pages a second (about 43 ms a page).
 
 ### Earlier: `fullerene-3M`, 18 November 2026
 
