@@ -1,6 +1,7 @@
 // A PdfPool helper's loop (carbon/pdf.h, protocol.h): the carbon-pdf program,
 // with PDFium in it, one request at a time.
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -44,7 +45,9 @@ int run_pdf_helper() {
     for (size_t i = 0; i < chars.size(); ++i) {
       const PdfChar& c = chars[i];
       wire[i] = {static_cast<uint32_t>(c.code), c.x0, c.y0, c.x1, c.y1, c.lx0, c.ly0, c.lx1, c.ly1, c.size,
-                 c.matrix_scale, c.angle, c.mcid, c.object, static_cast<uint8_t>((c.generated ? 1 : 0) | (c.bad_map ? 2 : 0) | (c.invisible ? 4 : 0))};
+                 c.matrix_scale, c.angle, c.mcid, c.object, static_cast<int16_t>(std::clamp(c.weight, 0, 32767)),
+                 static_cast<uint8_t>((c.generated ? 1 : 0) | (c.bad_map ? 2 : 0) | (c.invisible ? 4 : 0) |
+                                      (c.bold_name ? 8 : 0))};
     }
     const uint32_t n = static_cast<uint32_t>(wire.size());
     return put(&n, 4) && put(wire.data(), wire.size() * sizeof(WireChar));

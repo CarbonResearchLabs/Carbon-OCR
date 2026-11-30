@@ -152,6 +152,22 @@ int block_label(std::string_view name) {
   return -1;
 }
 
+void line_thumbnail(const GrayView& page, const LineBox& box, uint8_t* out, const CropRule& rule) {
+  std::fill_n(out, kThumbHeight * kThumbWidth, uint8_t{255});
+  if (!(box.x1 > box.x0) || !(box.y1 > box.y0)) return;
+  CropRule r = rule;  // the crop rule's region at the thumbnail's height, its width not rounded to a step
+  r.height = kThumbHeight;
+  r.width_step = 1;
+  const CropRegion c = crop_region(box, r);
+  resample_gray(page, c.x0, c.y0, c.x1, c.y1, std::min(c.width, kThumbWidth), kThumbHeight, out, kThumbWidth);
+}
+
+void line_thumbnails(const GrayView& page, std::span<const LineBox> boxes, uint8_t* out, const CropRule& rule) {
+  for (size_t i = 0; i < boxes.size(); ++i) {
+    line_thumbnail(page, boxes[i], out + i * static_cast<size_t>(kThumbHeight * kThumbWidth), rule);
+  }
+}
+
 std::vector<float> order_features(std::span<const LineBox> boxes, std::span<const std::string> texts, int width,
                                   int height) {
   if (boxes.size() != texts.size()) throw Error("order_features: a text for every box");

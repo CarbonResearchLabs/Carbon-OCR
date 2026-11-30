@@ -674,5 +674,47 @@ TEST(Order, OutputsMustFitTheLines) {
   EXPECT_TRUE(none.blocks.empty());
 }
 
+// A line's thumbnail is its box with the crop rule's padding resampled to 12 rows: a short line at its own
+// width (paper past it), a long one squeezed to 48; never flipped where light on dark; a box with no area all paper.
+TEST(Order, LineThumbnailsAreTheCropRulesRegionsAtTwelveRows) {
+  GrayImage page;
+  page.width = 600;
+  page.height = 200;
+  page.pixels.assign(static_cast<size_t>(page.width) * page.height, 255);
+  for (int y = 0; y < page.height; ++y) {
+    for (int x = 0; x < page.width; ++x) {
+      uint8_t& v = page.pixels[static_cast<size_t>(y) * page.width + x];
+      if (y >= 22 && y < 38 && x >= 22 && x < 60 && (x / 3) % 2 == 0) v = 0;    // a short dark word
+      if (y >= 80 && y < 100 && x >= 20 && x < 580) v = (x / 5) % 3 ? 40 : 230;  // a long light-on-dark band
+    }
+  }
+  const std::vector<LineBox> boxes = {{20, 20, 62, 40}, {20, 80, 580, 100}, {30, 150, 30, 160}};
+  std::vector<uint8_t> got(boxes.size() * kThumbHeight * kThumbWidth);
+  line_thumbnails(page.view(), boxes, got.data());
+  CropRule r;
+  r.height = kThumbHeight;
+  r.width_step = 1;
+  for (size_t i = 0; i < 2; ++i) {
+    SCOPED_TRACE(i);
+    const CropRegion c = crop_region(boxes[i], r);
+    const int tw = std::min(c.width, kThumbWidth);
+    EXPECT_EQ(c.width < kThumbWidth, i == 0) << "the word fits, the band is squeezed";
+    std::vector<uint8_t> want(kThumbHeight * kThumbWidth, 255);
+    resample_gray(page.view(), c.x0, c.y0, c.x1, c.y1, tw, kThumbHeight, want.data(), kThumbWidth);
+    const uint8_t* g = got.data() + i * kThumbHeight * kThumbWidth;
+    EXPECT_TRUE(std::equal(want.begin(), want.end(), g));
+    for (int y = 0; y < kThumbHeight; ++y) {
+      for (int x = tw; x < kThumbWidth; ++x) EXPECT_EQ(g[y * kThumbWidth + x], 255) << "paper past the line";
+    }
+  }
+  // the band stays dark: its middle row's mean far below the paper's
+  const uint8_t* band = got.data() + kThumbHeight * kThumbWidth + (kThumbHeight / 2) * kThumbWidth;
+  double mean = 0;
+  for (int x = 0; x < kThumbWidth; ++x) mean += band[x];
+  EXPECT_LT(mean / kThumbWidth, 150);
+  const uint8_t* empty = got.data() + 2 * kThumbHeight * kThumbWidth;
+  EXPECT_TRUE(std::all_of(empty, empty + kThumbHeight * kThumbWidth, [](uint8_t v) { return v == 255; }));
+}
+
 }  // namespace
 }  // namespace carbon

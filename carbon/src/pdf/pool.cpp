@@ -416,9 +416,11 @@ struct Call {
       o.angle = w.angle;
       o.mcid = w.mcid;
       o.object = w.object;
+      o.weight = w.weight;
       o.generated = w.flags & 1;
       o.bad_map = w.flags & 2;
       o.invisible = w.flags & 4;
+      o.bold_name = w.flags & 8;
     }
     return out;
   }

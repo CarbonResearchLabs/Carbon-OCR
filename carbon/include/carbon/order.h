@@ -58,6 +58,18 @@ int block_label(std::string_view name);  // -1 for none of them
 std::vector<float> order_features(std::span<const LineBox> boxes, std::span<const std::string> texts, int width,
                                   int height);
 
+// A line seen: its thumbnail, kThumbHeight x kThumbWidth, uint8, paper 255. The line's box with the crop rule's
+// padding (CropRule's pad_v of its height above and below, pad_h at either end) resampled as the recognizer's crops
+// are (resample_gray, the crop rule's filter) to kThumbHeight rows, its width kept to that scale where it fits
+// kThumbWidth (left-aligned, paper past it), else squeezed to kThumbWidth: a short line (a heading, a cell) keeps its
+// glyphs' shapes and weight, a long one its run of words and gaps. Not flipped where light on dark, unlike a crop:
+// a banner's ground is part of what it is. Pixels outside the page read as paper. Cut the same way in training as
+// in the engine, for an order model that sees its lines.
+inline constexpr int kThumbHeight = 12, kThumbWidth = 48;
+void line_thumbnail(const GrayView& page, const LineBox& box, uint8_t* out, const CropRule& rule = {});
+// Each box's into out[n][kThumbHeight][kThumbWidth].
+void line_thumbnails(const GrayView& page, std::span<const LineBox> boxes, uint8_t* out, const CropRule& rule = {});
+
 // The four pairwise heads computed where decode_order reads them (the native order model's).  head: 0
 // same_block, 1 table_row, 2 table_col, 3 table_cell.  Each value is the symmetric logit, the same bits as that
 // head's full matrix's entry.

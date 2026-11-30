@@ -3,10 +3,14 @@
 #include "carbon/textlayer.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <map>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "engine_steps.h"
 
@@ -398,6 +402,102 @@ TextLayer read_text_layer(std::span<const PdfChar> drawn, const GrayView& page, 
   // the page's ruled lines, for the false-table check (GridRule::check), on the render as drawn
   if (rule.rules && k.usable && page.data) {
     out.rules = detail::find_rules(page, page.width, page.height, detail::kRuleDarkFull);
+  }
+  return out;
+}
+
+bool font_named_bold(std::string_view name) {
+  if (name.size() > 7 && name[6] == '+') name.remove_prefix(7);  // a subset's tag, ABCDEF+
+  // Elsevier's typesetting fonts mark their style after a dot: AdvOT...B, ...BI
+  if (name.ends_with(".B") || name.ends_with(".BI")) return true;
+  auto lower = [](std::string_view v) {
+    std::string s(v);
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+  };
+  // TeX's bold faces, whose names are codes: Computer Modern's and the EC and cm-super fonts' bold extended (CMBX10,
+  // ECBX1000, SFBX1200), its bold (CMB10) and bold symbols (CMBSY10)
+  const std::string all = lower(name);
+  for (const char* k : {"cmbx", "ecbx", "sfbx", "tcbx", "cmbsy"}) {
+    if (all.starts_with(k)) return true;
+  }
+  if (all.size() > 3 && all.starts_with("cmb") && std::isdigit(static_cast<unsigned char>(all[3]))) return true;
+  // the name's words: split at - , _ . and spaces, and where its letters' case says a word begins (BoldMT, PSBold)
+  auto upper = [](char c) { return c >= 'A' && c <= 'Z'; };
+  auto low = [](char c) { return c >= 'a' && c <= 'z'; };
+  std::vector<std::string> words;
+  std::string w;
+  for (size_t i = 0; i < name.size(); ++i) {
+    const char c = name[i];
+    if (c == '-' || c == ',' || c == '_' || c == '.' || c == ' ') {
+      if (!w.empty()) words.push_back(lower(w));
+      w.clear();
+      continue;
+    }
+    const bool starts = i > 0 && !w.empty() &&
+                        ((low(name[i - 1]) && upper(c)) ||
+                         (upper(name[i - 1]) && upper(c) && i + 1 < name.size() && low(name[i + 1])));
+    if (starts) {
+      words.push_back(lower(w));
+      w.clear();
+    }
+    w += c;
+  }
+  if (!w.empty()) words.push_back(lower(w));
+  for (const std::string& v : words) {
+    // Bold, BoldItalic, BoldMT, SemiBold, ExtraBold, DemiBold; Black, Heavy, Demi; Adobe's Bd, BdIt, Semibd; URW's
+    // Medi (their Times' and Palatino's bold; Medium is not)
+    if (v.starts_with("bold") || v.ends_with("bold") || v == "black" || v == "heavy" || v == "demi" ||
+        v == "semibd" || v == "bd" || v == "bdit" || v == "medi") {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<int> char_lines(std::span<const OcrLine> lines, std::span<const PdfChar> chars) {
+  std::vector<int> out(chars.size(), -1);
+  for (size_t i = 0; i < chars.size(); ++i) {
+    const PdfChar& c = chars[i];
+    if (c.generated || space(c.code) || c.lx1 <= c.lx0 || c.ly1 <= c.ly0) continue;
+    const double cx = (c.lx0 + c.lx1) / 2.0, cy = (c.ly0 + c.ly1) / 2.0;
+    double least = 0;
+    for (size_t k = 0; k < lines.size(); ++k) {
+      const LineBox& b = lines[k].box;
+      if (cx < b.x0 || cx > b.x1 || cy < b.y0 || cy > b.y1) continue;
+      if (out[i] < 0 || area(b) < least) {
+        out[i] = static_cast<int>(k);
+        least = area(b);
+      }
+    }
+  }
+  return out;
+}
+
+std::vector<LineFont> line_fonts(std::span<const OcrLine> lines, std::span<const PdfChar> chars, double scale) {
+  const size_t m = lines.size();
+  std::vector<std::vector<float>> sizes(m), weights(m);
+  std::vector<int> bold(m, 0), counted(m, 0);
+  const std::vector<int> owner = char_lines(lines, chars);
+  for (size_t i = 0; i < chars.size(); ++i) {
+    if (owner[i] < 0) continue;
+    const PdfChar& c = chars[i];
+    const size_t at = static_cast<size_t>(owner[i]);
+    ++counted[at];
+    const float drawn = c.size * c.matrix_scale;
+    if (drawn > 0) sizes[at].push_back(drawn);
+    if (c.weight > 0) weights[at].push_back(static_cast<float>(c.weight));
+    bold[at] += c.bold_name;
+  }
+  std::vector<LineFont> out(m);
+  for (size_t k = 0; k < m; ++k) {
+    if (!counted[k]) continue;
+    if (!sizes[k].empty()) out[k].em = median(sizes[k]) * scale;
+    if (2 * bold[k] > counted[k]) {
+      out[k].weight = 700;
+    } else if (!weights[k].empty()) {
+      out[k].weight = median(weights[k]);
+    }
   }
   return out;
 }

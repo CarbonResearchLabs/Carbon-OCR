@@ -1,0 +1,83 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 7 0 R /F3 9 0 R /F4 11 0 R /F5 13 0 R /F6 15 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 263 >>
+stream
+BT /F1 18 Tf 20 180 Td (Bold Heading) Tj ET
+BT /F2 12 Tf 20 152 Td (regular words) Tj ET
+BT /F3 12 Tf 20 124 Td (plain words) Tj ET
+BT /F4 12 Tf 20 96 Td (strong words) Tj ET
+BT /F5 12 Tf 20 68 Td (tex bold words) Tj ET
+BT /F6 12 Tf 20 40 Td (forced words) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< >>
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Plain /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500] /FontDescriptor 10 0 R >>
+endobj
+10 0 obj
+<< /Type /FontDescriptor /FontName /ABCDEF+Plain /Flags 32 /FontBBox [-100 -250 1000 950] /ItalicAngle 0 /Ascent 900 /Descent -250 /CapHeight 700 /StemV 80 >>
+endobj
+11 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Strong /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500] /FontDescriptor 12 0 R >>
+endobj
+12 0 obj
+<< /Type /FontDescriptor /FontName /ABCDEF+Strong /Flags 32 /FontBBox [-100 -250 1000 950] /ItalicAngle 0 /Ascent 900 /Descent -250 /CapHeight 700 /StemV 140 >>
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /CMBX10 /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500] /FontDescriptor 14 0 R >>
+endobj
+14 0 obj
+<< /Type /FontDescriptor /FontName /CMBX10 /Flags 32 /FontBBox [-100 -250 1000 950] /ItalicAngle 0 /Ascent 900 /Descent -250 /CapHeight 700 /StemV 114 >>
+endobj
+15 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Forced /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500] /FontDescriptor 16 0 R >>
+endobj
+16 0 obj
+<< /Type /FontDescriptor /FontName /ABCDEF+Forced /Flags 262176 /FontBBox [-100 -250 1000 950] /ItalicAngle 0 /Ascent 900 /Descent -250 /CapHeight 700 /StemV 80 >>
+endobj
+xref
+0 17
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000300 00000 n 
+0000000614 00000 n 
+0000000716 00000 n 
+0000000737 00000 n 
+0000000834 00000 n 
+0000000855 00000 n 
+0000001396 00000 n 
+0000001571 00000 n 
+0000002114 00000 n 
+0000002291 00000 n 
+0000002827 00000 n 
+0000002997 00000 n 
+0000003540 00000 n 
+trailer
+<< /Size 17 /Root 1 0 R >>
+startxref
+3720
+%%EOF

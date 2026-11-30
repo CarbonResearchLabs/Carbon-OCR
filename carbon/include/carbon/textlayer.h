@@ -92,6 +92,22 @@ TextLayer read_text_layer(std::span<const PdfChar> chars, const GrayView& page, 
 // to right (reads_across): a page turned or set down the page keeps the layer's own lines, and false is returned.
 bool lines_from_detection(TextLayer& layer, std::span<const LineBox> detected, double tall = 2.0);
 
+// A line's font as its text layer draws it, for an order model that reads its lines' fonts (their size and weight):
+// each drawn character (not one PDFium makes, not a space, with a loose box) is the line's whose box holds its loose
+// box's centre, the smallest such line (lines_from_detection's rule). em: the median of its characters' sizes as drawn
+// (PdfChar::size times matrix_scale, points) times `scale` (the page's pixels a point, PdfPage::scale): the font's size
+// in the page's pixels, as a rendered page's em. weight: 700 where most of its characters' fonts are named or flagged
+// bold (PdfChar::bold_name: a TeX bold's StemV makes PDFium's weight about 570), else the median of their weights where
+// PDFium gives them (PdfChar::weight), else 0, unknown. A line none of whose characters is found has both 0.
+struct LineFont {
+  double em = 0, weight = 0;
+};
+std::vector<LineFont> line_fonts(std::span<const OcrLine> lines, std::span<const PdfChar> chars, double scale);
+
+// Each character's line by line_fonts' rule (the smallest line whose box holds its loose box's centre; a character
+// PDFium makes, a space and one without a loose box are none's), an index into lines; -1 for none.
+std::vector<int> char_lines(std::span<const OcrLine> lines, std::span<const PdfChar> chars);
+
 // Whether a layer's text reads across the page, upright, left to right: at least 9 in 10 of its lines of two words
 // or more wider than tall, each word starting right of the one before; with no such line, most words wider than tall.
 bool reads_across(const TextLayer& layer);

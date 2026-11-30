@@ -747,5 +747,61 @@ TEST(TextLayer, APicturesPassReadsTheLinesFoundInItsPictures) {
   EXPECT_TRUE(picture_lines(found, page, {}).lines.empty());
 }
 
+// A font's base name says bold in its words (a subset's tag aside), a TeX bold in its code, URW's Medi, and
+// Elsevier's .B; not where a word merely holds the letters (Academica, Blackletter) or is Medium.
+TEST(TextLayer, FontNamesThatSayBold) {
+  for (const char* n : {"Helvetica-Bold", "ABCDEF+TimesNewRomanPS-BoldMT", "Arial,BoldItalic", "MinionPro-Semibold",
+                        "ArialBlack", "Futura-Heavy", "ITCGaramond-Demi", "NimbusRomNo9L-Medi", "Univers-Bd",
+                        "CMBX10", "ABCDEF+CMBX12", "CMB10", "ECBX1000", "SFBX1200", "AdvOT863180fb.B",
+                        "LMRoman10-Bold", "SegoeUI-Semibold", "Helvetica-BoldOblique"}) {
+    EXPECT_TRUE(font_named_bold(n)) << n;
+  }
+  for (const char* n : {"Helvetica", "ABCDEF+TimesNewRomanPSMT", "CMR10", "CMMI10", "Academica-Book", "Blackletter",
+                        "NimbusRomNo9L-Regu", "Roboto-Medium", "AdvOT863180fb", "ArialMT", "", "ABCDEF+"}) {
+    EXPECT_FALSE(font_named_bold(n)) << n;
+  }
+}
+
+// A line's font from its characters (the smallest line holding each one's centre): its size as drawn in the
+// page's pixels, and its weight: 700 where most of its characters' fonts are named bold, else their median weight,
+// else unknown; a line none of whose characters lies in it, nothing.
+TEST(TextLayer, ALinesFontIsItsCharacters) {
+  std::vector<PdfChar> chars;
+  put_line(chars, U"Heading", 20, 40);    // 12 pt, named bold, PDFium's weight 570 (a TeX bold's)
+  for (PdfChar& c : chars) c.weight = 570, c.bold_name = true;
+  const size_t heading = chars.size();
+  put_line(chars, U"body text", 20, 80);  // 12 pt at a text matrix of 0.5: 6 pt as drawn, weights 400
+  for (size_t i = heading; i < chars.size(); ++i) chars[i].weight = 400, chars[i].matrix_scale = 0.5f;
+  chars[heading + 1].weight = 700;        // one bold letter among them: the median holds
+  const size_t body = chars.size();
+  put_line(chars, U"plain", 20, 120);     // no weight from PDFium, its name not bold: unknown
+  std::vector<OcrLine> lines(4);
+  lines[0].box = {20, 24, 90, 44};
+  lines[1].box = {20, 64, 110, 84};
+  lines[2].box = {20, 104, 70, 124};
+  lines[3].box = {300, 300, 400, 320};  // holds none
+  const std::vector<int> owner = char_lines(lines, chars);
+  ASSERT_EQ(owner.size(), chars.size());
+  for (size_t i = 0; i < chars.size(); ++i) {
+    EXPECT_EQ(owner[i], chars[i].code == U' ' ? -1 : i < heading ? 0 : i < body ? 1 : 2) << i;
+  }
+  const std::vector<LineFont> f = line_fonts(lines, chars, 2.0);  // 2 px a point
+  ASSERT_EQ(f.size(), 4u);
+  EXPECT_DOUBLE_EQ(f[0].em, 24);
+  EXPECT_DOUBLE_EQ(f[0].weight, 700);
+  EXPECT_DOUBLE_EQ(f[1].em, 12);
+  EXPECT_DOUBLE_EQ(f[1].weight, 400);
+  EXPECT_DOUBLE_EQ(f[2].em, 24);
+  EXPECT_DOUBLE_EQ(f[2].weight, 0);
+  EXPECT_DOUBLE_EQ(f[3].em, 0);
+  EXPECT_DOUBLE_EQ(f[3].weight, 0);
+  // a character in two lines' boxes is the smaller one's
+  std::vector<OcrLine> nested(2);
+  nested[0].box = {0, 0, 400, 200};
+  nested[1].box = lines[0].box;
+  EXPECT_EQ(char_lines(nested, chars)[0], 1);
+  EXPECT_EQ(char_lines(nested, chars)[heading], 0);
+}
+
 }  // namespace
 }  // namespace carbon

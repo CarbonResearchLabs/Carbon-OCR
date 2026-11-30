@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -50,7 +51,18 @@ struct PdfChar {
                            // space or break takes the character's before it
   int object = -1;         // its text object on the page (one show-text run of one font), numbered from 0 in the
                            // order PDFium first reads them; -1 for none
+  // Its font's weight, from which a line's is found (carbon/textlayer.h, line_fonts): PDFium's
+  // (FPDFText_GetFontWeight: from the font descriptor's StemV, about 400 regular and 700 bold; 0 where PDFium gives
+  // none), and whether the font is named or flagged bold (its descriptor's ForceBold flag, or Bold, Black, Heavy,
+  // Semibold, Demibold or a TeX bold in its base name: font_named_bold)
+  int weight = 0;
+  bool bold_name = false;
 };
+
+// Whether a font's base name (a subset's tag, "ABCDEF+", aside) names a bold face: Bold, Black, Heavy, ExtraBold,
+// UltraBold, SemiBold, DemiBold, Demi, Medi (URW's Times and Palatino bold, "-Medi"), or a TeX bold (CMBX, CMB,
+// LMRoman..-Bold, its bx series), any case; "Semilight", "Book", "Medium" alone are not.
+bool font_named_bold(std::string_view base_name);
 
 // A tagged page's structure tree, as PDFium reads it for the page (a document whose
 // MarkInfo says Marked, with a ParentTree): its elements in the tree's order, and the

@@ -12,6 +12,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <thread>
 #include <vector>
@@ -516,6 +517,46 @@ TEST(PdfPool, APageAtItsOwnScale) {
       const PdfPage at = doc.page(page, s, kPdfImage);
       EXPECT_EQ(own.image.pixels, at.image.pixels);
       EXPECT_EQ(pool.page(file, page, 1.5, kPdfChars).scale, 1.5);
+    }
+  }
+}
+
+// The six lines of fonts.pdf (tools/make_test_pdfs.py): each character's weight PDFium's (from its descriptor's StemV:
+// 80 is 400, 140 is 700, CMBX10's 114 is 570) and its font named or flagged bold (Helvetica-Bold, CMBX10, ForceBold),
+// in the process and through the helpers alike; and each line's font from them (line_fonts).
+TEST(PdfPool, ReadsEachCharactersFontWeight) {
+  PdfPool pool(1, CARBON_PDF_HELPER);
+  PdfDocument doc(data("fonts.pdf"));
+  const std::vector<PdfChar> got = pool.chars(data("fonts.pdf"), 0, 2.0), want = doc.chars(0, 2.0);
+  ASSERT_EQ(got.size(), want.size());
+  std::map<int, std::pair<int, bool>> by_object;  // each show-text run's (one font's) weight and bold name
+  for (size_t i = 0; i < got.size(); ++i) {
+    EXPECT_EQ(got[i].weight, want[i].weight);
+    EXPECT_EQ(got[i].bold_name, want[i].bold_name);
+    if (got[i].generated) continue;
+    auto [it, fresh] = by_object.emplace(got[i].object, std::make_pair(got[i].weight, got[i].bold_name));
+    EXPECT_EQ(it->second, std::make_pair(got[i].weight, got[i].bold_name)) << "one font a run";
+  }
+  ASSERT_EQ(by_object.size(), 6u);
+  EXPECT_TRUE(by_object[0].second);   // Helvetica-Bold
+  EXPECT_FALSE(by_object[1].second);  // Helvetica
+  EXPECT_EQ(by_object[2], std::make_pair(400, false));  // ABCDEF+Plain
+  EXPECT_EQ(by_object[3], std::make_pair(700, false));  // ABCDEF+Strong: its StemV alone says bold
+  EXPECT_EQ(by_object[4], std::make_pair(570, true));   // CMBX10
+  EXPECT_EQ(by_object[5], std::make_pair(400, true));   // ABCDEF+Forced: its flags
+  const GrayImage img = pool.render(data("fonts.pdf"), 0, 2.0);
+  const TextLayer t = read_text_layer(got, img.view());
+  ASSERT_TRUE(t.check.usable) << t.check.reason;
+  ASSERT_EQ(t.lines.size(), 6u);
+  const std::vector<LineFont> f = line_fonts(t.lines, got, 2.0);
+  const double weights[] = {700, -1, 400, 700, 700, 700};  // Helvetica's: whatever PDFium gives, under 600
+  for (size_t k = 0; k < 6; ++k) {
+    SCOPED_TRACE(t.lines[k].text);
+    EXPECT_NEAR(f[k].em, k == 0 ? 36 : 24, 0.01);
+    if (weights[k] > 0) {
+      EXPECT_DOUBLE_EQ(f[k].weight, weights[k]);
+    } else {
+      EXPECT_LT(f[k].weight, 600);
     }
   }
 }

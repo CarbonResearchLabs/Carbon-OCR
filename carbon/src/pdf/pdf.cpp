@@ -236,12 +236,15 @@ std::vector<PdfChar> page_chars(FPDF_PAGE pg, double scale) {
   out.reserve(std::max(0, n));
   int mcid = -1;
   std::unordered_map<FPDF_PAGEOBJECT, int> objects;  // each text object's number, in the order first read
+  std::vector<uint8_t> named_bold;                   // each text object's font named or flagged bold
+  std::vector<char> name(256);
   for (int i = 0; i < n; ++i) {
     PdfChar c;
     c.code = static_cast<char32_t>(FPDFText_GetUnicode(text, i));
     c.generated = FPDFText_IsGenerated(text, i) == 1;
     c.bad_map = FPDFText_HasUnicodeMapError(text, i) == 1;
     c.size = static_cast<float>(FPDFText_GetFontSize(text, i));
+    c.weight = std::max(0, FPDFText_GetFontWeight(text, i));  // -1, none, as 0
     FS_MATRIX m{};
     if (FPDFText_GetMatrix(text, i, &m)) {  // the length the glyph's up unit takes on the page
       const double up = std::hypot(static_cast<double>(m.c), static_cast<double>(m.d));
@@ -252,7 +255,19 @@ std::vector<PdfChar> page_chars(FPDF_PAGE pg, double scale) {
     if (FPDF_PAGEOBJECT obj = FPDFText_GetTextObject(text, i)) {
       c.invisible = FPDFTextObj_GetTextRenderMode(obj) == FPDF_TEXTRENDERMODE_INVISIBLE;
       mcid = FPDFPageObj_GetMarkedContentID(obj);
-      c.object = objects.emplace(obj, static_cast<int>(objects.size())).first->second;
+      const auto [it, fresh] = objects.emplace(obj, static_cast<int>(objects.size()));
+      c.object = it->second;
+      if (fresh) {  // the object's font, by its name and its descriptor's flags, once an object
+        int flags = 0;
+        unsigned long len = FPDFText_GetFontInfo(text, i, name.data(), static_cast<unsigned long>(name.size()), &flags);
+        if (len > name.size() && len < (1u << 16)) {  // a name longer than the buffer: read again into one that holds it
+          name.resize(len);
+          len = FPDFText_GetFontInfo(text, i, name.data(), static_cast<unsigned long>(name.size()), &flags);
+        }
+        const std::string_view base = len > 0 && len <= name.size() ? std::string_view(name.data(), len - 1) : "";
+        named_bold.push_back((flags & (1 << 18)) != 0 || font_named_bold(base));  // ForceBold, bit 19
+      }
+      c.bold_name = named_bold[static_cast<size_t>(c.object)] != 0;
     } else if (!c.generated) {
       mcid = -1;
     }

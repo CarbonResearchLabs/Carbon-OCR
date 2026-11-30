@@ -62,7 +62,8 @@ struct WireChar {  // a PdfChar
   uint32_t code;
   float x0, y0, x1, y1, lx0, ly0, lx1, ly1, size, matrix_scale, angle;
   int32_t mcid, object;
-  uint8_t flags;  // 1 generated, 2 bad map, 4 invisible
+  int16_t weight;  // PdfChar::weight
+  uint8_t flags;   // 1 generated, 2 bad map, 4 invisible, 8 bold by its font's name or flags
 };
 #pragma pack(pop)
 
