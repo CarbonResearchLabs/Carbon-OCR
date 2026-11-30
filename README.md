@@ -21,7 +21,7 @@ The goal is to be far more accurate than Tesseract and faster than every open en
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/glance-dark.svg">
-  <img src="docs/assets/glance-light.svg" alt="Designed: 2.83 M parameters in fullerene-3M; 10.8 GMAC per Latin page; OmniParseBench 1.8 headline 63.74 for fullerene-1.1-3M on the CPU with the 7-gram. Measured: rec-latin at 62 GMAC/s on one CPU core and 12.8 TMAC/s in FP16 on a laptop RTX 4060; 358 tests, 322 of them in CI" width="100%">
+  <img src="docs/assets/glance-light.svg" alt="Designed: 2.83 M parameters in fullerene-3M; 10.8 GMAC per Latin page; OmniParseBench 1.8 headline 63.74 for fullerene-1.1-3M on the CPU with the 7-gram. Measured: rec-latin at 62 GMAC/s on one CPU core and 12.8 TMAC/s in FP16 on a laptop RTX 4060; 362 tests, 326 of them in CI" width="100%">
 </picture>
 
 The top row is the Latin set: its parameters and its compute for a page, counted from the models' layer shapes, and `fullerene-1.1-3M`'s score on OmniParseBench 1.8 as the engine reads it now. The bottom row is the kernels' speed, measured on random weights since speed does not depend on them, and the tests (Measured so far, below).
@@ -257,7 +257,7 @@ Three of them are also typeset as PDFs, each in a light and a dark edition:
 - **The models** ([PDF](docs/Carbon-OCR-Models.pdf), [dark](docs/Carbon-OCR-Models-Dark.pdf)).
 - **Pages, read**: `fullerene-3M` at work on three pages ([PDF](docs/Carbon-OCR-Demo.pdf), [dark](docs/Carbon-OCR-Demo-Dark.pdf)).
 
-The engine guide's and the models' PDFs are typeset as of 19 November 2026. The Markdown pages, [ENGINE](docs/ENGINE.md), [USAGE](docs/USAGE.md), [BUILD](docs/BUILD.md) and [MODELS](docs/MODELS.md), describe the engine as it is now, with its numbers from 28 November.
+The engine guide's and the models' PDFs are typeset as of 19 November 2026. The Markdown pages, [ENGINE](docs/ENGINE.md), [USAGE](docs/USAGE.md), [BUILD](docs/BUILD.md) and [MODELS](docs/MODELS.md), describe the engine as it is now, with its numbers from 28 November (the GPU path's from 29 November).
 
 | document | what it covers |
 |---|---|
