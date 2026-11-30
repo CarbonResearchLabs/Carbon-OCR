@@ -48,6 +48,7 @@
 #include <utility>
 #include <vector>
 
+#include "carbon/deskew.h"
 #include "carbon/engine.h"
 #include "carbon/image.h"
 
@@ -71,6 +72,27 @@ struct PipelineOptions {
   bool fused_head = true;  // the recognizer's trunk and cuda::ctc_head_argmax where the set has
                            // <rec>.features.fp16.onnx and <rec>.head.bin; else <rec>.onnx and cuda::ctc_greedy
   bool prefetch = true;    // the next group's pages given to the models while the current one is read (prefetch_pages)
+  // A detection run's pages placed (their lines and pictures from the maps, and any second pass) by the CPU threads,
+  // not by the one thread that runs the detector, which goes on to the next run. The CUDA device's models only: the
+  // CPU device's pipeline places them on that thread, as before. A page's lines are the same either way.
+  bool place_on_workers = true;
+  // The recognizer's runs as CUDA graphs: a run's lines padded to the next of 8, 16, 32 ... line_batch rows (the rows
+  // past its lines read and their results left), so each width's runs take a few shapes, each replayed as one graph
+  // instead of TensorRT's enqueue of every layer. A line's result is its own: the same with it on or off.
+  bool rec_graphs = true;
+  // The recognizer's runs of a group queued this many at once on the GPU (each in a slot of its outputs), each read
+  // as it is done while the device goes on with the next, rather than waited for one by one; 0: one at a time. The
+  // FP16 trunk and fused head only (FP32 and INT8 on the GPU run one at a time). The same lines either way.
+  int rec_slots = 3;
+  // A page's skew (carbon/deskew.h find_skew) found while orientation reads its thumbnail on the GPU, rather than
+  // after: the skew deskew takes where orientation leaves the page unturned (a turned page's is found again on it,
+  // as before). The CUDA device's pipeline only. The same skew either way.
+  bool skew_beside_orient = true;
+  // Deskew's search (find_skew) with its angles' scores counted on the GPU (carbon::cuda::SkewSearch): the same skew,
+  // bit for bit, with about 4.5 ms less of a CPU thread a page. With skew_beside_orient, a stage of its own searches
+  // a batch of pages at a time, a launch a round for the batch; a turned page's on its CPU thread, through the
+  // device. The CUDA device's pipeline only.
+  bool skew_on_gpu = true;
   // The fused head's products summed in FP16 by the tensor cores, 64 at a time (cuda::ctc_head_argmax's
   // fp16_accumulate): twice the FP32-accumulating rate on GeForce cards (sm_86, sm_89). The logits move by about
   // 1e-3, so it is off until graded.
@@ -136,6 +158,27 @@ class PipelineModels {
   virtual bool candidates(std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) {
     (void)rows;
     (void)topk;
+    (void)out;
+    return false;
+  }
+  // Runs queued ahead (a GPU's): how many recognize runs the device holds at once, each in a slot of its own; 0, none
+  // (recognize, one run at a time: the default). begin_run queues a run's lines (as recognize's) in a slot and returns
+  // at once; end_run waits for that run and gives its decodings and frames, in the order the runs were begun; the
+  // beam's candidates of that run are candidates_of(slot, ...), between its end_run and the slot's next begin_run.
+  // begin_run declines a run (false) the device reads elsewhere (a width past its buckets): recognize reads it.
+  virtual int run_slots() const { return 0; }
+  virtual bool begin_run(int slot, std::span<const int32_t> page_of, std::span<const LineBox> boxes, int bw,
+                         const CropRule& crop);
+  virtual void end_run(int slot, std::vector<CtcLine>& lines, std::vector<int32_t>& lengths);
+  virtual bool candidates_of(int slot, std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) {
+    (void)slot;
+    return candidates(rows, topk, out);
+  }
+  // Pages' skews as carbon::find_skew finds them (the same degrees and gain), searched on the device together, from
+  // any thread; false where the device does not search them (the caller searches them on the CPU).
+  virtual bool find_skews(std::span<const GrayView> pages, double max_degrees, std::vector<Skew>& out) {
+    (void)pages;
+    (void)max_degrees;
     (void)out;
     return false;
   }

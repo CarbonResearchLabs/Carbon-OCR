@@ -100,6 +100,11 @@ struct SessionOptions {
   // Replay runs of exact profiles as CUDA graphs: one launch instead of one
   // per layer.
   bool cuda_graphs = true;
+  // With cuda_graphs, runs of a profile's range too, a graph for each set of input shapes it runs (at most 8 a
+  // profile): for a caller that pads its runs to a few shapes and keeps its buffers (the GPU pipeline's recognizer).
+  // A capture whose graph reads host memory (a copy from it, a host node: what TensorRT may set per shape) is not
+  // replayed for other shapes: that profile's runs are enqueued instead.
+  bool graph_shapes = false;
 };
 
 // A tensor in GPU memory.  Not owned: the caller allocates and frees it.

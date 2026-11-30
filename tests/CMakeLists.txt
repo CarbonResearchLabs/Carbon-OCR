@@ -44,7 +44,7 @@ if(CARBON_WITH_PDFIUM)
 endif()
 if(CARBON_WITH_CUDA)
   target_sources(carbon_tests PRIVATE cpp/cuda_lines_test.cpp cpp/cuda_ctc_head_test.cpp cpp/cuda_beam_test.cpp
-                 cpp/cuda_tlm_test.cpp cpp/cuda_staging_test.cpp)
+                 cpp/cuda_tlm_test.cpp cpp/cuda_staging_test.cpp cpp/cuda_skew_test.cpp)
   target_link_libraries(carbon_tests PRIVATE CUDA::cudart_static)
 endif()
 if(CARBON_WITH_TENSORRT)

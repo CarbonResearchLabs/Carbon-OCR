@@ -81,6 +81,11 @@ By default the pages run in parallel on the CPU, one worker per physical core. `
 | `--in-flight N` | 32 | `cuda`: pages in the pipeline at once |
 | `--engine-cache DIR` | | keep TensorRT's built engines here, for later runs |
 | `--head-accumulate fp32\|fp16` | `fp32` | `cuda`: the fused CTC head's sums; `fp16` runs at twice the rate on GeForce cards, the logits within about 1e-3 |
+| `--place-on-workers on\|off` | `on` | `cuda`: each detected page's lines placed (and any second pass run) by the CPU threads, not by the thread that runs the detector |
+| `--rec-graphs on\|off` | `on` | `cuda`: the recognizer's runs padded to a few batch sizes and replayed as CUDA graphs |
+| `--rec-slots N` | 3 | `cuda`: recognizer runs queued on the GPU at once, each read as it is done (the FP16 trunk and fused head); `0`: one at a time |
+| `--skew-beside-orient on\|off` | `on` | `cuda`: a page's skew found while orientation reads it, not after |
+| `--skew-on-gpu on\|off` | `on` | `cuda`: deskew's search on the GPU, a batch of pages at a time (the same skew as the CPU's, bit for bit) |
 | `--text-pages gpu\|cpu` | `gpu` | `cuda`: a text layer's pages' steps (their lines found, their pictures read, their order) on the GPU's pipeline, or on a CPU engine |
 | `--json-html`, `--json-markdown` | off | `json`: each page's HTML body, or its markdown, in it as well |
 
@@ -99,7 +104,7 @@ curl --data-binary @report.pdf "http://127.0.0.1:8080/ocr?format=markdown"   # a
 curl http://127.0.0.1:8080/info
 ```
 
-`serve` loads a set's models once and reads the pages clients send over HTTP/1.1, until Ctrl+C, through the same document stream as `ocr`. Every client's pages share the engine. On the CPU each page goes to the next free worker, is decoded there and is answered as soon as it is read, so a slow page holds back no other. On the GPU (`--device cuda`) the batched pipeline puts every client's pages in its batches. `serve` takes `ocr`'s model, worker, device and page options (`--rec`, `--backend`, `--precision`, `--second-pass`, `--as-given`, `--gate`, `--block-order`, `--table-spans`, `--workers`, `--no-pin`, `--device`, `--batch`, `--in-flight`, `--engine-cache`, the beam's and the language models': `--beam`, `--lm-mode` and the rest, and for PDFs `--text-layer`, `--hybrid` and `--layer-lines`), so it runs every model file the engine does and reads a PDF as `ocr` does. On the GPU, `--prefetch off` uploads each group's pages only when their turn comes. Connections are kept alive, and a client may send `Expect: 100-continue`.
+`serve` loads a set's models once and reads the pages clients send over HTTP/1.1, until Ctrl+C, through the same document stream as `ocr`. Every client's pages share the engine. On the CPU each page goes to the next free worker, is decoded there and is answered as soon as it is read, so a slow page holds back no other. On the GPU (`--device cuda`) the batched pipeline puts every client's pages in its batches. `serve` takes `ocr`'s model, worker, device and page options (`--rec`, `--backend`, `--precision`, `--second-pass`, `--as-given`, `--gate`, `--block-order`, `--table-spans`, `--workers`, `--no-pin`, `--device`, `--batch`, `--in-flight`, `--engine-cache`, the GPU pipeline's (`--place-on-workers`, `--rec-graphs`, `--rec-slots`, `--skew-beside-orient`, `--skew-on-gpu`), the beam's and the language models': `--beam`, `--lm-mode` and the rest, and for PDFs `--text-layer`, `--hybrid` and `--layer-lines`), so it runs every model file the engine does and reads a PDF as `ocr` does. On the GPU, `--prefetch off` uploads each group's pages only when their turn comes. Connections are kept alive, and a client may send `Expect: 100-continue`.
 
 | request | answer |
 |---|---|

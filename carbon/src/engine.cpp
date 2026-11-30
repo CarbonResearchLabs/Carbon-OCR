@@ -1796,7 +1796,7 @@ int settle_sideways(int side, double as_given, double at_side, double opposite, 
 }
 
 void make_upright(const GrayView& page, int rotation, GrayImage small, const EngineOptions& o, Upright& u,
-                  std::optional<Skew> skew, const RowSplit& split) {
+                  std::optional<Skew> skew, const RowSplit& split, const SkewSearch& find) {
   u.view = page;
   u.skew = 0;
   u.small = std::move(small);
@@ -1807,7 +1807,9 @@ void make_upright(const GrayView& page, int rotation, GrayImage small, const Eng
     u.small = rotate_quarter(u.small.view(), q);
   }
   if (o.deskew) {
-    const Skew s = skew && !rotation ? *skew : find_skew(u.small.view(), o.max_skew);
+    const Skew s = skew && !rotation ? *skew
+                   : find            ? find(u.small.view(), o.max_skew)
+                                     : find_skew(u.small.view(), o.max_skew);
     if (std::abs(s.degrees) >= o.min_skew && s.gain >= (std::abs(s.degrees) > 5.0 ? o.wide_skew_gain : o.min_skew_gain)) {
       u.skew = s.degrees;
       u.levelled = split ? rotate_page(u.view, s.degrees, split) : rotate_page(u.view, s.degrees);

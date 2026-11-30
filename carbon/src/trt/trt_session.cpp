@@ -1,7 +1,9 @@
 // The TensorRT backend: an engine built from the ONNX file (or loaded from the
 // engine cache) with an optimization profile per bucket, an execution context
 // per profile, and one scratch buffer the contexts share.  Runs of an exact
-// profile are captured as CUDA graphs and replayed.
+// profile are captured as CUDA graphs and replayed; with
+// SessionOptions::graph_shapes, a range's runs too, a graph per input shape
+// (refused where a graph reads host memory).
 //
 // TensorRT 11 builds strongly typed networks only, so the ONNX file decides
 // the precision: export FP16 (or Q/DQ for INT8) to run in it.
@@ -191,35 +193,68 @@ class Stream {
   cudaStream_t s_ = nullptr;
 };
 
-// One run captured as a CUDA graph, for one set of tensor addresses.
+// One run captured as a CUDA graph, for one set of tensor addresses and input shapes.
 class Graph {
  public:
-  Graph(std::vector<void*> addresses, cudaGraphExec_t exec)
-      : addresses_(std::move(addresses)), exec_(exec) {}
-  Graph(Graph&& o) noexcept : addresses_(std::move(o.addresses_)), exec_(o.exec_) {
+  Graph(std::vector<void*> addresses, std::vector<Shape> shapes, cudaGraphExec_t exec)
+      : addresses_(std::move(addresses)), shapes_(std::move(shapes)), exec_(exec) {}
+  Graph(Graph&& o) noexcept : addresses_(std::move(o.addresses_)), shapes_(std::move(o.shapes_)), exec_(o.exec_) {
     o.exec_ = nullptr;
   }
   Graph& operator=(Graph&& o) noexcept {
     std::swap(addresses_, o.addresses_);
+    std::swap(shapes_, o.shapes_);
     std::swap(exec_, o.exec_);
     return *this;
   }
   ~Graph() {
     if (exec_) cudaGraphExecDestroy(exec_);
   }
-  const std::vector<void*>& addresses() const { return addresses_; }
+  bool is(const std::vector<void*>& addresses, const std::vector<Shape>& shapes) const {
+    return addresses_ == addresses && shapes_ == shapes;
+  }
   cudaGraphExec_t get() const { return exec_; }
 
  private:
   std::vector<void*> addresses_;
+  std::vector<Shape> shapes_;
   cudaGraphExec_t exec_ = nullptr;
 };
+
+// Whether a captured graph reads host memory: a copy from it (pageable or pinned), or a host node. TensorRT may
+// stage what a run's shapes set in such memory, which a replay for other shapes would read anew.
+bool reads_host(cudaGraph_t graph) {
+  size_t n = 0;
+  if (cudaGraphGetNodes(graph, nullptr, &n) != cudaSuccess) return true;
+  std::vector<cudaGraphNode_t> nodes(n);
+  if (n && cudaGraphGetNodes(graph, nodes.data(), &n) != cudaSuccess) return true;
+  for (cudaGraphNode_t node : nodes) {
+    cudaGraphNodeType type{};
+    if (cudaGraphNodeGetType(node, &type) != cudaSuccess) return true;
+    if (type == cudaGraphNodeTypeHost) return true;
+    if (type != cudaGraphNodeTypeMemcpy) continue;
+    cudaMemcpy3DParms p{};
+    if (cudaGraphMemcpyNodeGetParams(node, &p) != cudaSuccess) return true;
+    if (p.kind == cudaMemcpyHostToDevice || p.kind == cudaMemcpyHostToHost) return true;
+    if (p.kind == cudaMemcpyDefault) {  // by the source pointer's own kind
+      const void* src = p.srcArray ? nullptr : p.srcPtr.ptr;
+      if (!src) continue;
+      cudaPointerAttributes a{};
+      if (cudaPointerGetAttributes(&a, src) != cudaSuccess) {
+        (void)cudaGetLastError();
+        return true;  // unregistered host memory
+      }
+      if (a.type != cudaMemoryTypeDevice && a.type != cudaMemoryTypeManaged) return true;
+    }
+  }
+  return false;
+}
 
 // An optimization profile and the context that runs it.
 struct Context {
   int profile = 0;
   std::vector<Shape> min, max;  // per input; a fixed input's own shape
-  bool exact = false;           // one shape for every input: runs are graphs
+  bool exact = false;           // one shape for every input: runs are graphs (with graph_shapes, any profile's)
   std::unique_ptr<nvinfer1::IExecutionContext> ctx;
   std::vector<Shape> shapes;     // the input shapes set on ctx
   std::vector<void*> addresses;  // the addresses set on ctx: inputs, then outputs
@@ -234,7 +269,7 @@ constexpr size_t kMaxGraphs = 8;
 class TrtSession final : public Session {
  public:
   TrtSession(const std::filesystem::path& model, const SessionOptions& options)
-      : graphs_(options.cuda_graphs) {
+      : graphs_(options.cuda_graphs), graph_shapes_(options.cuda_graphs && options.graph_shapes) {
     cuda_check(cudaSetDevice(options.device), "cudaSetDevice");
     cudaDeviceProp prop{};
     cuda_check(cudaGetDeviceProperties(&prop, options.device), "cudaGetDeviceProperties");
@@ -341,7 +376,7 @@ class TrtSession final : public Session {
       addresses.push_back(in_buf_[i].get());
     }
     for (const auto& b : out_buf_) addresses.push_back(b.get());
-    launch(c, addresses, stream_.get());
+    launch(c, shapes, addresses, stream_.get());
 
     std::vector<Tensor> result;
     result.reserve(outputs_.size());
@@ -400,7 +435,7 @@ class TrtSession final : public Session {
       }
       addresses.push_back(outputs[i].data);
     }
-    launch(c, addresses, static_cast<cudaStream_t>(stream));
+    launch(c, shapes, addresses, static_cast<cudaStream_t>(stream));
   }
 
  private:
@@ -435,14 +470,15 @@ class TrtSession final : public Session {
     c.shapes.assign(shapes.begin(), shapes.end());
   }
 
-  // Runs c on the tensors at `addresses` (inputs, then outputs) on `stream`:
-  // a replay when c has a graph for them, else an enqueue, captured for the
-  // next run when c is exact.
-  void launch(Context& c, const std::vector<void*>& addresses, cudaStream_t stream) {
-    const bool graphs = graphs_ && c.exact && c.capture;
+  // Runs c on the tensors at `addresses` (inputs, then outputs) on `stream`, its shapes set (set_shapes): a replay
+  // when c has a graph for those addresses and shapes, else an enqueue, captured for the next run when c is exact
+  // (or any profile, with graph_shapes).
+  void launch(Context& c, const std::vector<Shape>& shapes, const std::vector<void*>& addresses,
+              cudaStream_t stream) {
+    const bool graphs = graphs_ && c.capture && (c.exact || graph_shapes_);
     if (graphs) {
       for (const Graph& g : c.graphs) {
-        if (g.addresses() == addresses) {
+        if (g.is(addresses, shapes)) {
           cuda_check(cudaGraphLaunch(g.get(), stream), "cudaGraphLaunch");
           return;
         }
@@ -462,10 +498,11 @@ class TrtSession final : public Session {
     // This enqueue is the run.  It is also the one TensorRT wants after new
     // shapes or addresses, before a capture.
     if (!c.ctx->enqueueV3(stream)) throw Error("TensorRT: enqueueV3 failed");
-    if (graphs) capture(c, addresses, stream);
+    if (graphs) capture(c, shapes, addresses, stream);
   }
 
-  void capture(Context& c, const std::vector<void*>& addresses, cudaStream_t stream) {
+  void capture(Context& c, const std::vector<Shape>& shapes, const std::vector<void*>& addresses,
+               cudaStream_t stream) {
     cudaGraph_t graph = nullptr;
     cudaGraphExec_t exec = nullptr;
     bool ok = cudaStreamBeginCapture(stream, cudaStreamCaptureModeThreadLocal) == cudaSuccess;
@@ -473,17 +510,21 @@ class TrtSession final : public Session {
       const bool queued = c.ctx->enqueueV3(stream);
       ok = cudaStreamEndCapture(stream, &graph) == cudaSuccess && queued && graph;
     }
-    ok = ok && cudaGraphInstantiate(&exec, graph, 0) == cudaSuccess;
+    // A range's graphs are replayed for their own shapes after runs of others: only where the graph reads nothing
+    // a run of other shapes may have changed on the host.
+    const bool host = ok && !c.exact && reads_host(graph);
+    ok = ok && !host && cudaGraphInstantiate(&exec, graph, 0) == cudaSuccess;
     if (graph) cudaGraphDestroy(graph);
     if (!ok) {
       (void)cudaGetLastError();  // the failed capture's error, not the next call's
       c.capture = false;
-      std::fprintf(stderr, "[carbon] profile %d: CUDA graph capture failed; enqueueing instead\n",
+      std::fprintf(stderr, host ? "[carbon] profile %d: its runs' graphs read host memory; enqueueing instead\n"
+                                : "[carbon] profile %d: CUDA graph capture failed; enqueueing instead\n",
                    c.profile);
       return;
     }
     if (c.graphs.size() == kMaxGraphs) c.graphs.erase(c.graphs.begin());
-    c.graphs.emplace_back(addresses, exec);
+    c.graphs.emplace_back(addresses, shapes, exec);
   }
 
   // run()'s buffers, sized for the largest shapes of every profile and made
@@ -601,6 +642,7 @@ class TrtSession final : public Session {
   // scratch they run in and the engine they came from, the engine before the
   // runtime.
   bool graphs_;
+  bool graph_shapes_;  // SessionOptions::graph_shapes: a range's runs captured per input shape too
   std::unique_ptr<nvinfer1::IRuntime> runtime_;
   std::unique_ptr<nvinfer1::ICudaEngine> engine_;
   DeviceBuffer scratch_;

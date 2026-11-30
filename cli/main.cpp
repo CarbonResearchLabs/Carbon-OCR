@@ -12,11 +12,14 @@
 //                           [--format text|json|hocr|alto|page|markdown|html|pdf] [--out-dir DIR]
 //                           [--output FILE] [--text-out FILE] [--text-only] [--image-dpi 300] [--as-given]
 //                           [--workers N] [--no-pin] [--device cpu|cuda] [--batch 8] [--in-flight N]
-//                           [--engine-cache DIR] [--head-accumulate fp32|fp16]
+//                           [--engine-cache DIR] [--head-accumulate fp32|fp16] [--place-on-workers on|off]
+//                           [--rec-graphs on|off] [--rec-slots 3] [--skew-beside-orient on|off]
+//                           [--skew-on-gpu on|off]
 //   carbon-ocr serve --set DIR [--host 127.0.0.1] [--port 8080] [--max-body-mb 64] [--queue 64] [--quiet]
 //                           [--decoders N] [--image-dpi 300] [and ocr's --rec --backend --precision
 //                           --second-pass --as-given --workers --no-pin --device --batch --in-flight
-//                           --engine-cache --head-accumulate --text-layer --hybrid --layer-lines]
+//                           --engine-cache --head-accumulate --place-on-workers --rec-graphs --rec-slots
+//                           --skew-beside-orient --skew-on-gpu --text-layer --hybrid --layer-lines]
 //   carbon-ocr version
 //   carbon-ocr cpus [--gemm]
 //   carbon-ocr info  MODEL [--backend ort|trt|native] [--shape NAME=1x1x32x256 ...]
@@ -177,6 +180,7 @@ struct Args {
   std::string set, format = "text";  // ocr
   std::vector<std::string> images;
   int lines = 40, batch = 8, pages = 32, in_flight = 0;
+  int rec_slots = 3;  // the GPU: recognize runs queued at once (PipelineOptions::rec_slots), 0 one at a time
   double dpi = 200;  // ocr: a PDF's pages
   std::string text_layer = "auto";  // ocr: auto, a page's text layer where it passes; off
   // ocr: auto, the pictures of a page read from its text layer read by OCR, from the lines the detector found on the
@@ -188,6 +192,10 @@ struct Args {
   std::string gate = "auto";         // ocr, serve: auto, lines that are not text dropped (carbon::GateRule); off
   std::string prefetch = "on";       // serve on the GPU: the next group's pages uploaded while the current is read
   std::string head_accumulate = "fp32";  // the GPU's fused head: its products summed in fp32 or fp16
+  std::string place_on_workers = "on";   // the GPU: pages placed by the CPU threads, not the detect stage's
+  std::string rec_graphs = "on";         // the GPU: the recognizer's runs padded and replayed as CUDA graphs
+  std::string skew_beside_orient = "on";  // the GPU: a page's skew found while orientation reads it
+  std::string skew_on_gpu = "on";         // the GPU: deskew's search counted on the GPU
   std::string table_spans = "on";       // ocr, serve: the order model's tables laid out again with spans
   std::string grid = "on";              // ocr, serve: the order model's tables by geometry (carbon::GridRule)
   std::string blocks_first = "off";     // ocr, serve: blocks as the same-block head's clusters (carbon::OrderRule)
@@ -248,6 +256,8 @@ struct Args {
                "                        [--output FILE] [--text-out FILE] [--text-only] [--image-dpi N]\n"
                "                        [--as-given] [--device cpu|cuda] [--batch N] [--in-flight N]\n"
                "                        [--engine-cache DIR] [--head-accumulate fp32|fp16] [--text-pages gpu|cpu]\n"
+               "                        [--place-on-workers on|off] [--rec-graphs on|off] [--rec-slots N]\n"
+               "                        [--skew-beside-orient on|off] [--skew-on-gpu on|off]\n"
                "                        [--json-html] [--json-markdown]\n"
                "       carbon-ocr serve --set DIR [--host ADDR] [--port N] [--max-body-mb N] [--queue N] [--quiet]\n"
                "                        [--decoders N] [--image-dpi N] [ocr's model, worker and device options]\n"
@@ -381,6 +391,8 @@ Args parse(int argc, char** argv) {
       a.lines = to_int(arg, value(), 1);
     } else if (arg == "--batch") {
       a.batch = to_int(arg, value(), 1);
+    } else if (arg == "--rec-slots") {
+      a.rec_slots = to_int(arg, value(), 0);
     } else if (arg == "--pages") {
       a.pages = to_int(arg, value(), 1);
     } else if (arg == "--in-flight") {
@@ -411,6 +423,18 @@ Args parse(int argc, char** argv) {
     } else if (arg == "--head-accumulate") {
       a.head_accumulate = value();
       if (a.head_accumulate != "fp32" && a.head_accumulate != "fp16") usage("--head-accumulate takes fp32 or fp16");
+    } else if (arg == "--place-on-workers") {
+      a.place_on_workers = value();
+      if (a.place_on_workers != "on" && a.place_on_workers != "off") usage("--place-on-workers takes on or off");
+    } else if (arg == "--rec-graphs") {
+      a.rec_graphs = value();
+      if (a.rec_graphs != "on" && a.rec_graphs != "off") usage("--rec-graphs takes on or off");
+    } else if (arg == "--skew-beside-orient") {
+      a.skew_beside_orient = value();
+      if (a.skew_beside_orient != "on" && a.skew_beside_orient != "off") usage("--skew-beside-orient takes on or off");
+    } else if (arg == "--skew-on-gpu") {
+      a.skew_on_gpu = value();
+      if (a.skew_on_gpu != "on" && a.skew_on_gpu != "off") usage("--skew-on-gpu takes on or off");
     } else if (arg == "--gate") {
       a.gate = value();
       if (a.gate != "auto" && a.gate != "off") usage("--gate takes auto or off");
@@ -1354,6 +1378,11 @@ carbon::DocumentOptions document_options(const Args& a) {
   if (a.in_flight) d.pipeline.in_flight = a.in_flight;
   d.pipeline.engine_cache = a.engine_cache;
   d.pipeline.head_fp16_accumulate = a.head_accumulate == "fp16";
+  d.pipeline.place_on_workers = a.place_on_workers == "on";
+  d.pipeline.rec_graphs = a.rec_graphs == "on";
+  d.pipeline.rec_slots = a.rec_slots;
+  d.pipeline.skew_beside_orient = a.skew_beside_orient == "on";
+  d.pipeline.skew_on_gpu = a.skew_on_gpu == "on";
   d.text_layer = a.text_layer == "auto";
   d.pictures = a.hybrid == "off"      ? carbon::PictureRead::kOff
                : a.hybrid == "detect" ? carbon::PictureRead::kDetect
@@ -1618,6 +1647,11 @@ int serve(const Args& a) {
   so.pipeline.page_batch = a.batch;
   so.pipeline.prefetch = a.prefetch != "off";
   so.pipeline.head_fp16_accumulate = a.head_accumulate == "fp16";
+  so.pipeline.place_on_workers = a.place_on_workers == "on";
+  so.pipeline.rec_graphs = a.rec_graphs == "on";
+  so.pipeline.rec_slots = a.rec_slots;
+  so.pipeline.skew_beside_orient = a.skew_beside_orient == "on";
+  so.pipeline.skew_on_gpu = a.skew_on_gpu == "on";
   if (a.in_flight) so.pipeline.in_flight = a.in_flight;
   so.pipeline.engine_cache = a.engine_cache;
   if (!a.quiet) {

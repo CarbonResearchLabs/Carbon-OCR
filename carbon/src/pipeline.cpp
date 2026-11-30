@@ -14,10 +14,12 @@
 #include <map>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <thread>
 #include <tuple>
 #include <utility>
 
+#include "carbon/deskew.h"
 #include "carbon/error.h"
 #include "carbon/parallel.h"
 #include "carbon/session.h"
@@ -191,6 +193,14 @@ Tensor PipelineModels::detect_one(const Tensor&) {
   throw Error("this device's pipeline does not run the second detection pass");
 }
 
+bool PipelineModels::begin_run(int, std::span<const int32_t>, std::span<const LineBox>, int, const CropRule&) {
+  return false;  // no slots: recognize reads every run
+}
+
+void PipelineModels::end_run(int, std::vector<CtcLine>&, std::vector<int32_t>&) {
+  throw Error("this device's pipeline queues no recognize runs (run_slots)");
+}
+
 std::unique_ptr<PipelineModels> cpu_pipeline_models(const std::filesystem::path& set, const EngineOptions& o,
                                                     int threads) {
   return std::make_unique<CpuModels>(set, o, threads);
@@ -221,6 +231,10 @@ struct Pipeline::Impl {
       BeamRule rule;
     };
     std::vector<Unsure> unsure;
+    // The skew found while orientation reads the page (PipelineOptions::skew_beside_orient), under skew_m: upright
+    // waits for it, and small is read by the search until it is found (fail_page leaves it then).
+    std::optional<Skew> skew;
+    bool skew_pending = false;
   };
   using PagePtr = std::shared_ptr<Page>;  // shared: a CPU task's copy of it
 
@@ -228,6 +242,15 @@ struct Pipeline::Impl {
   EngineOptions& e;
   EngineOptions as_given;  // e, for a page read as it stands: no turn, no deskew
   bool may_turn = true;    // whether orientation can turn a page at all (turn_probability at most 1)
+  bool skew_early = false;  // the CUDA device's with PipelineOptions::skew_beside_orient: start finds the skew
+  bool skew_gpu = false;    // the CUDA device's with PipelineOptions::skew_on_gpu: skew_of asks the device
+  bool skew_stage_on = false;  // skew_early, skew_gpu and deskew: skew_stage finds them, a batch at a time
+  detail::SkewSearch search_on_gpu;  // skew_of, for make_upright's turned pages, where skew_gpu; else none
+  // the pages' skews found beside orientation: Page::skew and skew_pending, and whether no more will be
+  std::mutex skew_m;
+  std::condition_variable skew_cv;
+  bool skew_closed = false;
+  Channel<PagePtr> to_skew;
   std::vector<std::string> vocab;
   std::unique_ptr<PipelineModels> models;
   detail::OrderModel order_model;
@@ -274,6 +297,10 @@ struct Pipeline::Impl {
                                        : cpu_pipeline_models(set, e, o.model_threads > 0 ? o.model_threads : cores);
       if (device == Device::kCpu) check_recognizer(static_cast<const CpuModels&>(*models).rec());
     }
+    skew_early = o.skew_beside_orient && models->device() == Device::kCuda;
+    skew_gpu = o.skew_on_gpu && models->device() == Device::kCuda;
+    if (skew_gpu) search_on_gpu = [this](const GrayView& v, double m) { return skew_of(v, m); };
+    skew_stage_on = skew_early && skew_gpu && e.deskew;
     order_model = detail::choose_order(set, e);
     const int n = o.threads > 0 ? o.threads : cores;
     order.resize(n);
@@ -289,6 +316,7 @@ struct Pipeline::Impl {
     stage.emplace_back([this] { guarded([&] { orient_stage(); }); });
     stage.emplace_back([this] { guarded([&] { detect_stage(); }); });
     stage.emplace_back([this] { guarded([&] { recognize_stage(); }); });
+    if (skew_stage_on) stage.emplace_back([this] { guarded([&] { skew_stage(); }); });
   }
 
   ~Impl() {
@@ -297,6 +325,7 @@ struct Pipeline::Impl {
       stopping = true;
     }
     cv.notify_all();
+    close_skews();
     to_orient.close();
     to_detect.close();
     to_recognize.close();
@@ -323,7 +352,10 @@ struct Pipeline::Impl {
   // ends the pipeline: the first such error, then every call's.
   void fail_page(Page& p, std::exception_ptr ep) {
     p.image = GrayImage{};
-    p.small = GrayImage{};
+    {
+      std::lock_guard lk(skew_m);
+      if (!p.skew_pending) p.small = GrayImage{};  // else a skew search reads it: freed with the page
+    }
     p.up = detail::Upright{};
     {
       std::lock_guard lk(m);
@@ -351,9 +383,28 @@ struct Pipeline::Impl {
       stopping = true;
     }
     cv.notify_all();
+    close_skews();
     to_orient.close();
     to_detect.close();
     to_recognize.close();
+  }
+  // No more skews found beside orientation: the pages waiting for one go on without (upright searches them).
+  void close_skews() {
+    {
+      std::lock_guard lk(skew_m);
+      skew_closed = true;
+    }
+    skew_cv.notify_all();
+    to_skew.close();
+  }
+  // A page's skew found beside orientation (nullopt: not found, upright searches it), and small free again.
+  void set_skew(Page& p, std::optional<Skew> s) {
+    {
+      std::lock_guard lk(skew_m);
+      p.skew = s;
+      p.skew_pending = false;
+    }
+    skew_cv.notify_all();
   }
   template <class F>
   void guarded(F&& f) {
@@ -417,12 +468,49 @@ struct Pipeline::Impl {
     const int side = e.orient_side;
     p.thumb.resize(static_cast<size_t>(side) * side);
     detail::thumbnail_input(p.small.view(), p.image.width, p.image.height, side, p.thumb.data());
+    if (!skew_early || !e.deskew) {
+      to_orient.push(page);
+      return;
+    }
+    // The GPU path: the skew found while orientation reads the thumbnail, the same as upright would find on the
+    // unturned page: by the GPU's skew stage, a batch of pages at a time (skew_stage), else here. Upright waits for
+    // it (and takes p.small only once it is found).
+    {
+      std::lock_guard lk(skew_m);
+      p.skew_pending = true;
+    }
     to_orient.push(page);
+    if (skew_stage_on) {
+      to_skew.push(page);
+      return;
+    }
+    std::optional<Skew> s;
+    try {
+      s = find_skew(p.small.view(), e.max_skew);
+    } catch (...) {  // upright finds it itself, and meets the error there
+    }
+    set_skew(p, s);
+  }
+
+  // A page's skew: searched on the GPU where the device does (PipelineOptions::skew_on_gpu: the same skew), else on
+  // this CPU thread.
+  Skew skew_of(const GrayView& v, double max_degrees) {
+    std::vector<Skew> s;
+    if (skew_gpu && models->find_skews(std::span<const GrayView>(&v, 1), max_degrees, s)) return s.at(0);
+    return find_skew(v, max_degrees);
   }
 
   // The page turned by its rotation and levelled by po's deskew, at the detector's scale too, then to detection.
   void upright(const PagePtr& page, const EngineOptions& po) {
-    detail::make_upright(page->image.view(), page->out.rotation, std::move(page->small), po, page->up);
+    std::optional<Skew> skew;  // found beside orientation (skew_early); make_upright takes it for an unturned page
+    {
+      std::unique_lock lk(skew_m);
+      skew_cv.wait(lk, [&] { return !page->skew_pending || skew_closed; });
+      if (page->skew_pending) return;  // the pipeline is ending: its search may still read small
+      skew = page->skew;
+    }
+    detail::make_upright(page->image.view(), page->out.rotation, std::move(page->small), po, page->up, skew, {},
+                         search_on_gpu);
     page->out.skew = page->up.skew;
     const GrayView sv = page->up.small.view();
     if (e.grid && e.grid->check) {  // its ruled lines, as the CPU engine finds them
@@ -443,6 +531,40 @@ struct Pipeline::Impl {
       ++delivered;
     }
     cv.notify_all();
+  }
+
+  // The GPU's skew stage (PipelineOptions::skew_on_gpu with skew_beside_orient): the pages' skews found beside
+  // orientation, a batch at a time (the device's batched search: a launch a round of find_skew's for the batch).
+  // A batch the device does not search goes on without (upright searches its pages).
+  void skew_stage() {
+    const size_t most = static_cast<size_t>(std::max(8, o.page_batch));
+    std::vector<PagePtr> batch;
+    std::vector<GrayView> views;
+    std::vector<Skew> found;
+    while (auto first = to_skew.pop()) {
+      batch.clear();
+      batch.push_back(std::move(*first));
+      while (batch.size() < most) {
+        auto more = to_skew.try_pop();
+        if (!more) break;
+        batch.push_back(std::move(*more));
+      }
+      views.clear();
+      for (const PagePtr& p : batch) views.push_back(p->small.view());
+      bool ok = false;
+      try {
+        ok = models->find_skews(views, e.max_skew, found) && found.size() == batch.size();
+      } catch (...) {  // upright searches them itself, and meets the error there
+      }
+      {
+        std::lock_guard lk(skew_m);
+        for (size_t i = 0; i < batch.size(); ++i) {
+          if (ok) batch[i]->skew = found[i];
+          batch[i]->skew_pending = false;
+        }
+      }
+      skew_cv.notify_all();
+    }
   }
 
   void orient_stage() {
@@ -488,6 +610,9 @@ struct Pipeline::Impl {
     // none where the device does not run it.
     detail::DetectRun second;
     if (models->second_pass()) second = [this](const Tensor& x) { return models->detect_one(x); };
+    // The CUDA device's pages are placed on the CPU threads (PipelineOptions::place_on_workers; its detect_one runs
+    // from any thread); the CPU device's here, as before.
+    const bool on_workers = o.place_on_workers && models->device() == Device::kCuda;
     std::deque<PagePtr> held;  // pages of another size than the batch's, for the next one
     for (;;) {
       PagePtr first;
@@ -532,6 +657,17 @@ struct Pipeline::Impl {
       }
       ++detect_runs;
       const double ms = ms_since(t) / batch.size();
+      if (on_workers) {  // the GPU path: each page placed by a CPU thread; this one runs the next detection
+        for (size_t i = 0; i < batch.size(); ++i) {
+          PagePtr p = std::move(batch[i]);
+          p->out.ms.detect = ms;
+          const int dw = smalls[i].width, dh = smalls[i].height;
+          cpu_task([this, p, d = std::move(found[i]), dw, dh, second](int k) {
+            for_page(*p, [&] { place(p, d, dw, dh, second, k); });
+          });
+        }
+        continue;
+      }
       for (size_t i = 0; i < batch.size(); ++i) {
         PagePtr p = std::move(batch[i]);
         for_page(*p, [&] {  // its second pass among it: a page's own
@@ -551,6 +687,26 @@ struct Pipeline::Impl {
           }
         });
       }
+    }
+  }
+
+  // A page's detection placed, on CPU thread k (the GPU path, detect_stage's on_workers): its lines and pictures
+  // from the first pass's, and its second pass where it takes one, as the detect stage places them itself; then
+  // out (its lines found alone), finished (no lines) or on to recognition.
+  void place(const PagePtr& page, const Detection& first, int dw, int dh, const detail::DetectRun& second, int k) {
+    Page& p = *page;
+    const auto t = Clock::now();
+    detail::place_detection(first, p.up.view, dw, dh, e, second, p.out);
+    p.up.small = GrayImage{};
+    p.out.ms.decode = ms_since(t) - p.out.ms.second_pass;
+    p.lines_start = Clock::now();
+    if (p.kind == Kind::kDetect) {
+      p.out.ms.total = ms_since(p.start);
+      put_ready(p);
+    } else if (p.out.lines.empty()) {
+      finish(p, k);
+    } else {
+      to_recognize.push(page);
     }
   }
 
@@ -660,32 +816,35 @@ struct Pipeline::Impl {
       std::vector<FrameCandidates> cands;
       std::vector<BeamRule> rules;  // the gated lines' (detail::beam_rule)
       std::vector<int8_t> unsure;
+      // the group's runs, [a, b) of items: one bucket's lines, at most line_batch
+      std::vector<std::pair<size_t, size_t>> runs;
       for (size_t a = 0; a < items.size();) {
         size_t b = a;
         while (b < items.size() && items[b].bucket == items[a].bucket && b - a < static_cast<size_t>(o.line_batch)) {
           ++b;
         }
+        runs.emplace_back(a, b);
+        a = b;
+      }
+      const auto lines_of = [&](size_t a, size_t b) {
         page_of.clear();
         boxes.clear();
         for (size_t i = a; i < b; ++i) {
           page_of.push_back(items[i].page);
           boxes.push_back(group[items[i].page]->out.lines[items[i].line].box);
         }
-        try {
-          models->recognize(page_of, boxes, items[a].bucket, e.crop, decoded, lengths);
-          ++recognize_runs;
-          lines += static_cast<int64_t>(b - a);
-        } catch (...) {
-          const std::exception_ptr ep = std::current_exception();
-          for (size_t i = a; i < b; ++i) {
-            if (!errors[items[i].page]) errors[items[i].page] = ep;
-          }
-          if (models->broken()) fail(ep);
-          a = b;
-          continue;
+      };
+      const auto run_failed = [&](size_t a, size_t b, const std::exception_ptr& ep) {
+        for (size_t i = a; i < b; ++i) {
+          if (!errors[items[i].page]) errors[items[i].page] = ep;
         }
-        // The lines under the beam's gate: their candidates now, while the run's outputs are there, their beam on
-        // a CPU thread with the rest of the page's finish; a device that gives none leaves them greedy.
+        if (models->broken()) fail(ep);
+      };
+      // A run's decodings read into its lines: the lines under the beam's gate their candidates now (candidates_of:
+      // the run's slot's, or the last run's), while the run's outputs are there, their beam on a CPU thread with the
+      // rest of the page's finish; a device that gives none leaves them greedy.
+      const auto read_run = [&](size_t a, size_t b, const std::function<bool(std::span<const int32_t>, int,
+                                                                         std::vector<FrameCandidates>&)>& candidates_of) {
         unsure.assign(b - a, -1);
         if (e.beam.on()) {
           gated.clear();
@@ -699,7 +858,7 @@ struct Pipeline::Impl {
             }
           }
           try {
-            if (!gated.empty() && models->candidates(gated, e.beam.topk, cands)) {
+            if (!gated.empty() && candidates_of(gated, e.beam.topk, cands)) {
               for (size_t j = 0; j < gated.size(); ++j) {
                 const size_t i = a + static_cast<size_t>(gated[j]);
                 group[items[i].page]->unsure.push_back({static_cast<size_t>(items[i].line),
@@ -726,7 +885,63 @@ struct Pipeline::Impl {
             err = std::current_exception();
           }
         }
-        a = b;
+      };
+      const auto last_run = [&](std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) {
+        return models->candidates(rows, topk, out);
+      };
+      const int slots = models->run_slots();
+      if (slots <= 0) {  // one run at a time (the CPU device's, and a GPU's without slots)
+        for (const auto& [a, b] : runs) {
+          lines_of(a, b);
+          try {
+            models->recognize(page_of, boxes, items[a].bucket, e.crop, decoded, lengths);
+            ++recognize_runs;
+            lines += static_cast<int64_t>(b - a);
+          } catch (...) {
+            run_failed(a, b, std::current_exception());
+            continue;
+          }
+          read_run(a, b, last_run);
+        }
+      } else {  // up to `slots` runs queued ahead, each read as it is done, while the device goes on with the next
+        std::vector<int8_t> begun(runs.size(), 0);  // 1: queued in slot r % slots; 0: declined (recognize); -1: failed
+        size_t next = 0;
+        for (size_t r = 0; r < runs.size(); ++r) {
+          for (; next < runs.size() && next < r + static_cast<size_t>(slots); ++next) {
+            const auto [a, b] = runs[next];
+            lines_of(a, b);
+            try {
+              begun[next] = models->begin_run(static_cast<int>(next % slots), page_of, boxes, items[a].bucket, e.crop)
+                                ? 1 : 0;
+            } catch (...) {
+              begun[next] = -1;
+              run_failed(a, b, std::current_exception());
+            }
+          }
+          const auto [a, b] = runs[r];
+          if (begun[r] < 0) continue;
+          const int slot = static_cast<int>(r % slots);
+          try {
+            if (begun[r] == 1) {
+              models->end_run(slot, decoded, lengths);
+            } else {
+              lines_of(a, b);
+              models->recognize(page_of, boxes, items[a].bucket, e.crop, decoded, lengths);
+            }
+            ++recognize_runs;
+            lines += static_cast<int64_t>(b - a);
+          } catch (...) {
+            run_failed(a, b, std::current_exception());
+            continue;
+          }
+          if (begun[r] == 1) {
+            read_run(a, b, [&](std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) {
+              return models->candidates_of(slot, rows, topk, out);
+            });
+          } else {
+            read_run(a, b, last_run);
+          }
+        }
       }
       for (size_t g = 0; g < group.size(); ++g) {
         PagePtr& p = group[g];

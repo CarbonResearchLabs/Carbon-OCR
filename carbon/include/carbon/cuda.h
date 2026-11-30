@@ -1,7 +1,7 @@
-// The crop rule, CTC greedy decoding and the detector's threshold on an NVIDIA GPU:
-// the same bytes as the CPU code of carbon/lines.h and carbon/detect.h, for pages,
-// batches and tensors already in device memory.  Lines from many pages are cropped by one
-// set of kernel launches.
+// The crop rule, CTC greedy decoding, the detector's threshold and a page's skew on an NVIDIA GPU: the same bytes
+// as the CPU code of carbon/lines.h, carbon/detect.h and carbon/deskew.h, for pages, batches and tensors already in
+// device memory (the skew's pages from the host).  Lines from many pages are cropped by one set of kernel
+// launches.
 //
 // Built when CARBON_WITH_CUDA is on.  Streams are passed as void* (a
 // cudaStream_t), so this header needs no CUDA headers; nullptr is the default
@@ -13,6 +13,7 @@
 #include <span>
 #include <vector>
 
+#include "carbon/deskew.h"
 #include "carbon/detect.h"
 #include "carbon/lines.h"
 
@@ -111,6 +112,28 @@ void ctc_head_logits(const void* features, const void* weight, const float* bias
 // else float32; the CPU's carbon::ink_input values, rounded to float16 once.
 // Asynchronous on `stream`.
 void ink_map(const uint8_t* in, int64_t n, void* out, bool fp16, void* stream = nullptr);
+
+// Pages' skews as carbon::find_skew finds them (carbon/deskew.h): the same degrees and gain, bit for bit, the pages
+// (in host memory) uploaded in one copy and their angles' scores counted on the GPU (carbon/src/cuda/skew.cu), a
+// launch a round of find_skew's for the whole batch, the host waiting for each. A page whose turned rows do not fit
+// the kernel's shared memory (find_skew_fits: about 8,500 pixels square, far past the detector's scale) is searched
+// on the CPU. A search keeps its device and pinned buffers from call to call (grown, never shrunk): one call at a
+// time, on one device. On `stream`.
+class SkewSearch {
+ public:
+  SkewSearch();
+  ~SkewSearch();
+  SkewSearch(const SkewSearch&) = delete;
+  SkewSearch& operator=(const SkewSearch&) = delete;
+  std::vector<Skew> find(std::span<const GrayView> pages, double max_degrees, void* stream = nullptr);
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+// One page's, with buffers of its own.
+Skew find_skew(const GrayView& page, double max_degrees, void* stream = nullptr);
+bool find_skew_fits(int width, int height);
 
 // n float32 values to float16 (round to nearest even), in device memory.
 // Asynchronous on `stream`.

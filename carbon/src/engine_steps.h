@@ -78,9 +78,11 @@ struct Upright {
   double skew = 0;
 };
 // skew: the page's own, where the caller found it already on `small` as given (a page orientation does not
-// turn: the search ran beside orientation); split: the full page's levelling turned in row bands.
+// turn: the search ran beside orientation); split: the full page's levelling turned in row bands; find: the search
+// where it runs (a GPU's, the same skew as find_skew), else find_skew.
+using SkewSearch = std::function<Skew(const GrayView& small, double max_degrees)>;
 void make_upright(const GrayView& page, int rotation, GrayImage small, const EngineOptions& o, Upright& u,
-                  std::optional<Skew> skew = std::nullopt, const RowSplit& split = {});
+                  std::optional<Skew> skew = std::nullopt, const RowSplit& split = {}, const SkewSearch& find = {});
 
 // A page's line pitch in its pixels: the lag, 4 to 64 rows, where the autocorrelation of its rows' ink
 // counts (pixels of 160 or darker, the mean taken away) peaks, where that peak is at least 0.3 of the zero lag's:

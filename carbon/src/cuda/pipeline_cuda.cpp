@@ -40,12 +40,14 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "buffer.h"
+#include "carbon/cpu.h"
 #include "carbon/cuda.h"
 #include "carbon/engine.h"
 #include "carbon/error.h"
@@ -199,10 +201,13 @@ class CudaModels final : public PipelineModels {
       det2_host_.reserve(det2_maps_.bytes);
     }
 
-    // the recognizer: a profile for each width bucket, batches of 1 to line_batch
+    // the recognizer: a profile for each width bucket, batches of 1 to line_batch; with rec_graphs its runs padded to
+    // a few batch sizes, each captured as a graph (SessionOptions::graph_shapes)
     const int h = crop_.height;
     widths_ = buckets_to(2048);
+    rec_graphs_ = p.rec_graphs;
     SessionOptions rec_o = so;
+    rec_o.graph_shapes = rec_graphs_;
     for (int bw : widths_) {
       rec_o.profiles.push_back({{"x", {1, 1, h, bw}, {lines_max_, 1, h, bw}, {lines_max_, 1, h, bw}}});
     }
@@ -265,6 +270,8 @@ class CudaModels final : public PipelineModels {
     const size_t widest = static_cast<size_t>(widths_.back()), frames = widest / crop_.frame_px;
     crops_.reserve(static_cast<size_t>(lines_max_) * h * widest);
     rec_in_.reserve(static_cast<size_t>(lines_max_) * h * widest * (rec_half_in_ ? 2 : 4));
+    // the rows a padded run reads past its lines: zeros until a run has written them, never memory's leftovers
+    check(cudaMemset(rec_in_.p, 0, rec_in_.bytes), "the recognizer's input");
     crop_widths_.reserve(static_cast<size_t>(lines_max_) * sizeof(int32_t));
     if (fused_) {
       features_.reserve(static_cast<size_t>(lines_max_) * k_ * frames * sizeof(uint16_t));
@@ -272,6 +279,15 @@ class CudaModels final : public PipelineModels {
       probs_.reserve(static_cast<size_t>(lines_max_) * frames * sizeof(float));
       ids_host_.reserve(ids_.bytes);
       probs_host_.reserve(probs_.bytes);
+      for (int i = 0; i < p.rec_slots; ++i) {  // queued runs' outputs, each slot's at a run's largest, once
+        auto r = std::make_unique<RunSlot>();
+        r->ids.reserve(ids_.bytes);
+        r->probs.reserve(probs_.bytes);
+        r->ids_host.reserve(ids_.bytes);
+        r->probs_host.reserve(probs_.bytes);
+        if (o.beam.on()) r->feats.reserve(features_.bytes);
+        runs_.push_back(std::move(r));
+      }
     } else {
       logits_.reserve(static_cast<size_t>(lines_max_) * classes_ * frames * sizeof(float));
     }
@@ -381,10 +397,13 @@ class CudaModels final : public PipelineModels {
     }
   }
 
-  // A second pass's run (the detect stage's thread, on its stream): the page's or strip's ink map, [1, 1, h, w]
-  // float32 from the CPU, uploaded (made float16 for a float16 input), det's file, and the maps back as float32,
-  // [1, 4, h/2, w/2], which the CPU decodes as it decodes its own.
+  // A second pass's run, from any thread (the pipeline's CPU workers place the pages on the GPU path), one at a
+  // time, on a stream of its own so the detect stage's runs go on beside it: the page's or strip's ink map,
+  // [1, 1, h, w] float32 from the CPU, uploaded (made float16 for a float16 input), det's file, and the maps back
+  // as float32, [1, 4, h/2, w/2] (FP16 widened by the CPU's vectors, the same bits), which the CPU decodes as it
+  // decodes its own.
   Tensor detect_one(const Tensor& input) override {
+    std::lock_guard lk(det2_m_);
     check(cudaSetDevice(gpu_), "cudaSetDevice");
     const Shape& s = input.shape();
     if (s.size() != 4 || s[0] != 1 || s[1] != 1 || s[2] < 32 || s[3] < 32 || s[2] > second_side_ ||
@@ -394,7 +413,7 @@ class CudaModels final : public PipelineModels {
                   std::string(dtype_name(input.dtype())));
     }
     const size_t px = static_cast<size_t>(s[2]) * s[3];
-    const cudaStream_t st = det_s_.s;
+    const cudaStream_t st = det2_s_.s;
     // through pinned memory: the copy engine's, not the driver's staging on this thread; free again at the sync
     std::memcpy(det2_up_.p, input.data<float>().data(), px * sizeof(float));
     check(cudaMemcpyAsync(det2_f32_.p, det2_up_.p, px * sizeof(float), cudaMemcpyHostToDevice, st),
@@ -413,12 +432,11 @@ class CudaModels final : public PipelineModels {
     for (const int64_t d : out_shape) n *= static_cast<size_t>(d);
     check(cudaMemcpyAsync(det2_host_.p, det2_maps_.p, n * (det2_half_out_ ? 2 : 4), cudaMemcpyDeviceToHost, st),
           "second pass maps");
-    det_s_.sync();
+    det2_s_.sync();
     Tensor out = Tensor::empty(DType::kFloat32, out_shape);
     float* to = out.data<float>().data();
     if (det2_half_out_) {
-      const uint16_t* z = det2_host_.as<uint16_t>();
-      for (size_t i = 0; i < n; ++i) to[i] = half_to_float(z[i]);
+      cpu::to_f32(det2_host_.as<uint16_t>(), to, n);  // F16C where the CPU has it: exact, as half_to_float
     } else {
       std::memcpy(to, det2_host_.p, n * sizeof(float));
     }
@@ -481,7 +499,9 @@ class CudaModels final : public PipelineModels {
     cuda::crop_lines(device_pages_, page_of, boxes, bw, crops_.as<uint8_t>(), crop_widths_.as<int32_t>(), crop, s);
     const int64_t px = static_cast<int64_t>(m) * h * bw;
     cuda::ink_map(crops_.as<uint8_t>(), px, rec_in_.p, rec_half_in_, s);
-    const Shape in{m, 1, h, bw};
+    // with rec_graphs the run's rows padded to its graph's (rows past m: an earlier run's lines, or zeros), read by
+    // the trunk and left: the head and the decoding read the first m, each line's rows its own
+    const Shape in{rec_graphs_ ? padded_lines(m) : m, 1, h, bw};
     const std::vector<DeviceTensor> x = {{rec_in_.p, dtype(rec_half_in_), in}};
     // the crops' widths are the host's own (crop_region), not copied back
     for (int i = 0; i < m; ++i) widths_host_.as<int32_t>()[i] = crop_region(boxes[i], crop).width;
@@ -516,12 +536,91 @@ class CudaModels final : public PipelineModels {
   // head's features, made logits for those lines alone, or the logits), only they copied back.
   bool candidates(std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) override {
     if (last_on_cpu_) return cpu_->candidates(rows, topk, out);
+    check(cudaSetDevice(gpu_), "cudaSetDevice");
+    return candidates_from(features_.p, last_lengths_, last_frames_, rec_s_.s, rows, topk, out);
+  }
+
+  // Queued runs (PipelineOptions::rec_slots): the FP16 trunk and fused head's, each run's ids, probabilities and
+  // (with the beam) features in a slot of its own, its copies back waited for by its event.
+  int run_slots() const override { return static_cast<int>(runs_.size()); }
+
+  bool begin_run(int slot, std::span<const int32_t> page_of, std::span<const LineBox> boxes, int bw,
+                 const CropRule& crop) override {
+    if (bw > widths_.back()) return false;  // wider than every bucket: recognize gives it to the CPU device
+    check(cudaSetDevice(gpu_), "cudaSetDevice");
+    RunSlot& r = *runs_.at(static_cast<size_t>(slot));
+    const cudaStream_t s = rec_s_.s;
+    const int m = static_cast<int>(boxes.size()), h = crop.height, frames = bw / crop.frame_px;
+    // as recognize's: the crops, their ink, the trunk (padded and a graph with rec_graphs), the head
+    cuda::crop_lines(device_pages_, page_of, boxes, bw, crops_.as<uint8_t>(), crop_widths_.as<int32_t>(), crop, s);
+    cuda::ink_map(crops_.as<uint8_t>(), static_cast<int64_t>(m) * h * bw, rec_in_.p, rec_half_in_, s);
+    const Shape in{rec_graphs_ ? padded_lines(m) : m, 1, h, bw};
+    const std::vector<DeviceTensor> x = {{rec_in_.p, dtype(rec_half_in_), in}};
+    const std::vector<DeviceTensor> y = {{features_.p, DType::kFloat16, rec_->output_shapes({&in, 1})[0]}};
+    rec_->enqueue(x, y, s);
+    cuda::ctc_head_argmax(features_.p, head_w_.p, head_b_.as<float>(), m, k_, classes_, frames, r.ids.as<int32_t>(),
+                          r.probs.as<float>(), s, head_half_);
+    const size_t cells = static_cast<size_t>(m) * frames;
+    if (r.feats.p) {  // the beam's candidates are made from them after later runs have used features_
+      check(cudaMemcpyAsync(r.feats.p, features_.p, cells * k_ * sizeof(uint16_t), cudaMemcpyDeviceToDevice, s),
+            "the run's features");
+    }
+    check(cudaMemcpyAsync(r.ids_host.p, r.ids.p, cells * sizeof(int32_t), cudaMemcpyDeviceToHost, s), "ids");
+    check(cudaMemcpyAsync(r.probs_host.p, r.probs.p, cells * sizeof(float), cudaMemcpyDeviceToHost, s), "probs");
+    check(cudaEventRecord(r.done, s), "cudaEventRecord");
+    r.m = m;
+    r.frames = frames;
+    r.lengths.resize(static_cast<size_t>(m));
+    for (int i = 0; i < m; ++i) {  // the crops' widths are the host's own (crop_region), as recognize's
+      r.lengths[static_cast<size_t>(i)] = std::min<int32_t>(frames, crop_region(boxes[i], crop).width / crop.frame_px);
+    }
+    return true;
+  }
+
+  void end_run(int slot, std::vector<CtcLine>& lines, std::vector<int32_t>& lengths) override {
+    RunSlot& r = *runs_.at(static_cast<size_t>(slot));
+    check(cudaEventSynchronize(r.done), "the recognize run");
+    lengths = r.lengths;
+    lines = ctc_collapse(r.ids_host.as<int32_t>(), r.probs_host.as<float>(), r.m, r.frames, lengths);
+  }
+
+  bool candidates_of(int slot, std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) override {
+    RunSlot& r = *runs_.at(static_cast<size_t>(slot));
+    if (!r.feats.p) return false;
+    check(cudaSetDevice(gpu_), "cudaSetDevice");
+    // on a stream of their own after the run's copies: not behind the runs queued since
+    check(cudaStreamWaitEvent(beam_s_.s, r.done, 0), "cudaStreamWaitEvent");
+    return candidates_from(r.feats.p, r.lengths, r.frames, beam_s_.s, rows, topk, out);
+  }
+
+  // Deskew's search on the GPU (cuda::SkewSearch: find_skew's skews), from any CPU thread: each call on a lane of
+  // the pool's (a stream and a search's buffers; one made where none is free).
+  bool find_skews(std::span<const GrayView> pages, double max_degrees, std::vector<Skew>& out) override {
+    check(cudaSetDevice(gpu_), "cudaSetDevice");
+    std::unique_ptr<SkewLane> lane;
+    {
+      std::lock_guard lk(skew_m_);
+      if (!skew_lanes_.empty()) {
+        lane = std::move(skew_lanes_.back());
+        skew_lanes_.pop_back();
+      }
+    }
+    if (!lane) lane = std::make_unique<SkewLane>();
+    out = lane->search.find(pages, max_degrees, lane->s.s);
+    std::lock_guard lk(skew_m_);
+    skew_lanes_.push_back(std::move(lane));
+    return true;
+  }
+
+ private:
+  // The candidates of lines rows[j] of a run with these lengths and frames, from its features (the fused head's) or
+  // the logits (logits_), on stream s, synchronized there.
+  bool candidates_from(const void* features, const std::vector<int32_t>& run_lengths, int frames, cudaStream_t s,
+                       std::span<const int32_t> rows, int topk, std::vector<FrameCandidates>& out) {
     out.clear();
-    const int n = static_cast<int>(rows.size()), m = static_cast<int>(last_lengths_.size()), frames = last_frames_;
+    const int n = static_cast<int>(rows.size()), m = static_cast<int>(run_lengths.size());
     if (n == 0) return true;
     const int k = std::clamp(topk, 0, std::min(classes_ - 1, 16));
-    check(cudaSetDevice(gpu_), "cudaSetDevice");
-    const cudaStream_t s = rec_s_.s;
     beam_up_.reserve(static_cast<size_t>(3) * n * sizeof(int32_t));
     int32_t* up = beam_up_.as<int32_t>();  // the rows, their frames, and 0 to n - 1 (the head's logits' own rows)
     for (int j = 0; j < n; ++j) {
@@ -529,7 +628,7 @@ class CudaModels final : public PipelineModels {
         throw Error("candidates: line " + std::to_string(rows[j]) + " of a run of " + std::to_string(m));
       }
       up[j] = rows[j];
-      up[n + j] = last_lengths_[static_cast<size_t>(rows[j])];
+      up[n + j] = run_lengths[static_cast<size_t>(rows[j])];
       up[2 * n + j] = j;
     }
     beam_idx_.reserve(static_cast<size_t>(3) * n * sizeof(int32_t));
@@ -540,7 +639,7 @@ class CudaModels final : public PipelineModels {
     const int32_t* logit_rows = d_rows;
     if (fused_) {
       beam_logits_.reserve(static_cast<size_t>(n) * classes_ * frames * sizeof(float));
-      cuda::ctc_head_logits(features_.p, head_w_.p, head_b_.as<float>(), d_rows, n, k_, classes_, frames,
+      cuda::ctc_head_logits(features, head_w_.p, head_b_.as<float>(), d_rows, n, k_, classes_, frames,
                             beam_logits_.as<float>(), s);
       logits = beam_logits_.as<float>();
       logit_rows = d_rows + 2 * n;
@@ -561,7 +660,7 @@ class CudaModels final : public PipelineModels {
     check(cudaMemcpyAsync(beam_blank_host_.p, beam_blank_.p, static_cast<size_t>(n) * frames * sizeof(float),
                           cudaMemcpyDeviceToHost, s),
           "beam blanks");
-    rec_s_.sync();
+    check(cudaStreamSynchronize(s), "cudaStreamSynchronize");
     const int32_t* ids = beam_ids_host_.as<int32_t>();
     const float* logp = beam_logp_host_.as<float>();
     const float* blank = beam_blank_host_.as<float>();
@@ -579,6 +678,13 @@ class CudaModels final : public PipelineModels {
   }
 
  private:
+  // A recognize run's rows with rec_graphs: the next of 8, 16, 32 ... at least m, at most line_batch.
+  int padded_lines(int m) const {
+    int rows = 8;
+    while (rows < m) rows *= 2;
+    return std::min(rows, lines_max_);
+  }
+
   int batch_for(int n) const {
     for (int b : batches_) {
       if (b >= n) return b;
@@ -602,6 +708,20 @@ class CudaModels final : public PipelineModels {
     bool ready = false;  // a prefetch_pages' upload, not yet taken by set_pages
     PageSlot() { check(cudaEventCreateWithFlags(&done, cudaEventDisableTiming), "cudaEventCreate"); }
     ~PageSlot() {
+      if (done) cudaEventDestroy(done);
+    }
+  };
+
+  // A queued recognize run's outputs (begin_run, end_run): its ids and probabilities on the device and copied back,
+  // its features with the beam on, the event its copies record, and its lines' sizes.
+  struct RunSlot {
+    DeviceMem ids, probs, feats;
+    Pinned ids_host, probs_host;
+    cudaEvent_t done = nullptr;
+    int m = 0, frames = 0;
+    std::vector<int32_t> lengths;
+    RunSlot() { check(cudaEventCreateWithFlags(&done, cudaEventDisableTiming), "cudaEventCreate"); }
+    ~RunSlot() {
       if (done) cudaEventDestroy(done);
     }
   };
@@ -709,13 +829,16 @@ class CudaModels final : public PipelineModels {
   bool det2_half_in_ = true, det2_half_out_ = true;
   DeviceMem det2_f32_, det2_in_, det2_maps_;
   Pinned det2_up_, det2_host_;
+  std::mutex det2_m_;  // detect_one's buffers and session: one run at a time, from any thread
   bool fused_ = false;
+  bool rec_graphs_ = false;  // PipelineOptions::rec_graphs: runs padded to a few sizes, each a graph
   bool head_half_ = false;  // the fused head's products summed in FP16
   // each model's input and output: float16, else float32
   bool orient_half_in_ = true, orient_half_out_ = true, det_half_in_ = true, det_half_out_ = true;
   bool rec_half_in_ = true;
   int classes_ = 0, k_ = 0;
   Stream orient_s_, det_s_, rec_s_;
+  Stream det2_s_;  // the second pass's runs (detect_one), beside the detect stage's
   DeviceMem head_w_, head_b_;
   DeviceMem orient_f32_, orient_in_, orient_out_;
   Pinned orient_host_, orient_logits_;
@@ -748,6 +871,14 @@ class CudaModels final : public PipelineModels {
   std::vector<int32_t> last_lengths_;
   DeviceMem beam_idx_, beam_logits_, beam_ids_, beam_logp_, beam_blank_;
   Pinned beam_up_, beam_ids_host_, beam_logp_host_, beam_blank_host_;
+  std::vector<std::unique_ptr<RunSlot>> runs_;  // PipelineOptions::rec_slots: queued runs (the fused head's only)
+  Stream beam_s_;  // a queued run's candidates (candidates_of), beside the runs queued after it
+  struct SkewLane {
+    Stream s;
+    cuda::SkewSearch search;
+  };
+  std::mutex skew_m_;
+  std::vector<std::unique_ptr<SkewLane>> skew_lanes_;  // find_skews' lanes not in use
 };
 
 }  // namespace

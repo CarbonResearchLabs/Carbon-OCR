@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "carbon/deskew.h"
@@ -112,6 +113,145 @@ TEST(CudaPipeline, ReadsPagesAsTheCpuDeviceDoesAtEveryPrecision) {
   }
 }
 
+// The GPU path's pages placed by the CPU threads (PipelineOptions::place_on_workers, the default) as the detect
+// stage placed them itself: one page at a time, the same runs both ways, so the same lines, boxes, texts and
+// confidences, the second pass's too; and many pages in flight, every page out with its second pass and its lines.
+TEST(CudaPipeline, PlacesPagesOnTheCpuThreadsAsTheDetectStageDoes) {
+  if (!cuda_pipeline_available()) GTEST_SKIP() << "no GPU, or no TensorRT in this build";
+  const GrayImage page = load_image(kSet / "page.png");
+  const GrayImage tiny = tiny_page();
+  const GrayImage blank{400, 300, std::vector<uint8_t>(400 * 300, 255)};
+  const GrayView kinds[] = {page.view(), tiny.view(), blank.view()};
+  std::vector<GrayView> pages;
+  for (int i = 0; i < 30; ++i) pages.push_back(kinds[i % 3]);
+  PipelineOptions here = gpu_options(Precision::kAuto, true);
+  here.place_on_workers = false;
+  here.in_flight = 1;
+  PipelineOptions workers = here;
+  workers.place_on_workers = true;
+  const std::vector<OcrPage> want = Pipeline(kSet, here).ocr(pages);
+  ASSERT_TRUE(want[1].second_pass);
+  ASSERT_EQ(want[1].lines.size(), 6u);
+  const auto same = [&](const std::vector<OcrPage>& got, bool exact) {
+    ASSERT_EQ(got.size(), want.size());
+    for (size_t p = 0; p < got.size(); ++p) {
+      EXPECT_EQ(got[p].second_pass, want[p].second_pass) << "page " << p;
+      EXPECT_EQ(got[p].pictures.size(), want[p].pictures.size()) << "page " << p;
+      ASSERT_EQ(got[p].lines.size(), want[p].lines.size()) << "page " << p;
+      for (size_t i = 0; i < got[p].lines.size(); ++i) {
+        const OcrLine &g = got[p].lines[i], &w = want[p].lines[i];
+        EXPECT_EQ(g.text, w.text) << "page " << p << " line " << i;
+        // many pages in flight: other detection runs, whose batch sizes' engines may place a box a pixel apart
+        const double tol = exact ? 0.0 : 2.0;
+        EXPECT_NEAR(g.box.x0, w.box.x0, tol);
+        EXPECT_NEAR(g.box.y0, w.box.y0, tol);
+        EXPECT_NEAR(g.box.x1, w.box.x1, tol);
+        EXPECT_NEAR(g.box.y1, w.box.y1, tol);
+        if (exact) EXPECT_EQ(g.confidence, w.confidence) << "page " << p << " line " << i;
+      }
+    }
+  };
+  {
+    SCOPED_TRACE("one page at a time");
+    same(Pipeline(kSet, workers).ocr(pages), true);
+  }
+  {
+    SCOPED_TRACE("32 pages in flight");
+    workers.in_flight = 32;
+    same(Pipeline(kSet, workers).ocr(pages), false);
+  }
+}
+
+// The recognizer's runs padded to a few sizes and replayed as CUDA graphs (PipelineOptions::rec_graphs, the
+// default) read every line as unpadded enqueues do: the same texts and confidences, page for page, at every
+// precision the fake set runs (its recognizer whole: the padded rows' logits left, each line's its own), one page
+// at a time so the runs are the same both ways; and pages enough for runs of many sizes, so graphs of several are
+// replayed among each other.
+TEST(CudaPipeline, RecognizerGraphsReadLinesAsEnqueuesDo) {
+  if (!cuda_pipeline_available()) GTEST_SKIP() << "no GPU, or no TensorRT in this build";
+  const GrayImage page = load_image(kSet / "page.png");
+  const GrayImage skewed = rotate_page(page.view(), 2.5);
+  const GrayImage tiny = tiny_page();
+  const GrayView kinds[] = {page.view(), tiny.view(), skewed.view()};
+  std::vector<GrayView> pages;
+  for (int i = 0; i < 12; ++i) pages.push_back(kinds[i % 3]);
+  for (const Precision pr : {Precision::kAuto, Precision::kFp32, Precision::kInt8}) {
+    SCOPED_TRACE(precision_name(pr));
+    PipelineOptions off = gpu_options(pr, true);
+    off.in_flight = 1;
+    off.rec_graphs = false;
+    PipelineOptions on = off;
+    on.rec_graphs = true;
+    const std::vector<OcrPage> want = Pipeline(kSet, off).ocr(pages);
+    const std::vector<OcrPage> got = Pipeline(kSet, on).ocr(pages);
+    ASSERT_EQ(got.size(), want.size());
+    for (size_t p = 0; p < got.size(); ++p) {
+      ASSERT_EQ(got[p].lines.size(), want[p].lines.size()) << "page " << p;
+      for (size_t i = 0; i < got[p].lines.size(); ++i) {
+        EXPECT_EQ(got[p].lines[i].text, want[p].lines[i].text) << "page " << p << " line " << i;
+        EXPECT_EQ(got[p].lines[i].confidence, want[p].lines[i].confidence) << "page " << p << " line " << i;
+      }
+    }
+  }
+}
+
+// A page's skew found while orientation reads it on the GPU (PipelineOptions::skew_beside_orient, the default), by
+// the GPU's batched skew stage (skew_on_gpu, the default), is the skew the CPU finds after it: the same skews and
+// the same lines, page for page, skewed pages among them (levelled before detection), one page at a time and with
+// 32 in flight; and so is the GPU's search after it (make_upright's), and the CPU's beside it.
+TEST(CudaPipeline, FindsTheSkewBesideOrientationAsAfterIt) {
+  if (!cuda_pipeline_available()) GTEST_SKIP() << "no GPU, or no TensorRT in this build";
+  const GrayImage page = load_image(kSet / "page.png");
+  const GrayImage skewed = rotate_page(page.view(), 2.5);
+  const GrayImage other = rotate_page(page.view(), -4.0);
+  const GrayImage tiny = tiny_page();
+  const GrayView kinds[] = {page.view(), skewed.view(), other.view(), tiny.view()};
+  std::vector<GrayView> pages;
+  for (int i = 0; i < 16; ++i) pages.push_back(kinds[i % 4]);
+  for (const int in_flight : {1, 32}) {
+    SCOPED_TRACE(std::to_string(in_flight) + " in flight");
+    PipelineOptions after_cpu = gpu_options(Precision::kAuto, true);
+    after_cpu.in_flight = in_flight;
+    after_cpu.skew_beside_orient = false;
+    after_cpu.skew_on_gpu = false;
+    const std::vector<OcrPage> want = Pipeline(kSet, after_cpu).ocr(pages);
+    ASSERT_NE(want[1].skew, 0.0);  // levelled
+    for (const auto& [beside, on_gpu] : {std::pair{true, true}, std::pair{false, true}, std::pair{true, false}}) {
+      SCOPED_TRACE(std::string(beside ? "beside" : "after") + (on_gpu ? " on the GPU" : " on the CPU"));
+      PipelineOptions o = after_cpu;
+      o.skew_beside_orient = beside;
+      o.skew_on_gpu = on_gpu;
+      const std::vector<OcrPage> got = Pipeline(kSet, o).ocr(pages);
+      ASSERT_EQ(got.size(), want.size());
+      for (size_t p = 0; p < got.size(); ++p) {
+        EXPECT_EQ(got[p].skew, want[p].skew) << "page " << p;
+        EXPECT_EQ(got[p].rotation, want[p].rotation) << "page " << p;
+        ASSERT_EQ(got[p].lines.size(), want[p].lines.size()) << "page " << p;
+        for (size_t i = 0; i < got[p].lines.size(); ++i) {
+          EXPECT_EQ(got[p].lines[i].text, want[p].lines[i].text) << "page " << p << " line " << i;
+          const double tol = in_flight == 1 ? 0.0 : 2.0;  // many in flight: other detection runs' batch sizes
+          EXPECT_NEAR(got[p].lines[i].box.y0, want[p].lines[i].box.y0, tol);
+          EXPECT_NEAR(got[p].lines[i].box.x1, want[p].lines[i].box.x1, tol);
+        }
+      }
+    }
+  }
+}
+
+// The fake set with its recognizer as the GPU's FP16 path reads one, a trunk and a fused head
+// (tests/data/fake-set-fused), in a copy of fake-set/ under the temporary folder.
+std::filesystem::path fused_set() {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "carbon-test-fused-set";
+  fs::create_directories(dir);
+  for (const fs::path& from : {kSet, kSet.parent_path() / "fake-set-fused"}) {
+    for (const auto& f : fs::directory_iterator(from)) {
+      fs::copy_file(f.path(), dir / f.path().filename(), fs::copy_options::overwrite_existing);
+    }
+  }
+  return dir;
+}
+
 // Counts its calls from any thread; every class alike (ln 0.2).
 class Counting : public LanguageModel {
  public:
@@ -123,6 +263,65 @@ class Counting : public LanguageModel {
   }
   mutable std::atomic<int64_t> calls{0};
 };
+
+// The recognizer's runs of a group queued on the GPU (PipelineOptions::rec_slots, the default on its FP16 trunk and
+// fused head), each read as it is done, read every line as runs waited for one by one do: the same texts and
+// confidences, plainly and under the beam (every line's candidates from its run's slot), one page at a time so the
+// runs are the same both ways; and many pages in flight, every line read. The fused set reads as the CPU device does.
+TEST(CudaPipeline, QueuedRecognizeRunsReadLinesAsRunsOneByOne) {
+  if (!cuda_pipeline_available()) GTEST_SKIP() << "no GPU, or no TensorRT in this build";
+  const std::filesystem::path set = fused_set();
+  const GrayImage page = load_image(kSet / "page.png");
+  const GrayImage skewed = rotate_page(page.view(), 2.5);
+  const GrayImage tiny = tiny_page();
+  const GrayImage wide = wide_line_page();
+  const GrayView kinds[] = {page.view(), skewed.view(), tiny.view(), wide.view()};
+  std::vector<GrayView> pages;
+  for (int i = 0; i < 16; ++i) pages.push_back(kinds[i % 4]);
+  PipelineOptions cpu;
+  cpu.device = Device::kCpu;
+  const std::vector<OcrPage> cpu_read = Pipeline(kSet, cpu).ocr(pages);
+  auto beamed = [](PipelineOptions o) {
+    o.engine.beam.width = 8;
+    o.engine.beam.gate = 2.0f;  // every line
+    o.engine.beam.alpha = 0.2f;
+    o.engine.language_model = std::make_shared<Counting>();
+    return o;
+  };
+  for (const bool beam : {false, true}) {
+    SCOPED_TRACE(beam ? "the beam on every line" : "greedy");
+    PipelineOptions one = gpu_options(Precision::kFp16, true);
+    one.in_flight = 1;
+    one.rec_slots = 0;
+    PipelineOptions queued = one;
+    queued.rec_slots = 3;
+    if (beam) {
+      one = beamed(one);
+      queued = beamed(queued);
+    }
+    const std::vector<OcrPage> want = Pipeline(set, one).ocr(pages);
+    const std::vector<OcrPage> got = Pipeline(set, queued).ocr(pages);
+    ASSERT_EQ(got.size(), want.size());
+    for (size_t p = 0; p < got.size(); ++p) {
+      ASSERT_EQ(got[p].lines.size(), want[p].lines.size()) << "page " << p;
+      ASSERT_EQ(got[p].lines.size(), cpu_read[p].lines.size()) << "page " << p;
+      for (size_t i = 0; i < got[p].lines.size(); ++i) {
+        EXPECT_EQ(got[p].lines[i].text, want[p].lines[i].text) << "page " << p << " line " << i;
+        EXPECT_EQ(got[p].lines[i].confidence, want[p].lines[i].confidence) << "page " << p << " line " << i;
+        EXPECT_EQ(got[p].lines[i].text, cpu_read[p].lines[i].text) << "page " << p << " line " << i;
+      }
+    }
+    queued.in_flight = 32;
+    const std::vector<OcrPage> many = Pipeline(set, queued).ocr(pages);
+    ASSERT_EQ(many.size(), cpu_read.size());
+    for (size_t p = 0; p < many.size(); ++p) {
+      ASSERT_EQ(many[p].lines.size(), cpu_read[p].lines.size()) << "page " << p;
+      for (size_t i = 0; i < many[p].lines.size(); ++i) {
+        EXPECT_EQ(many[p].lines[i].text, cpu_read[p].lines[i].text) << "page " << p << " line " << i;
+      }
+    }
+  }
+}
 
 // The beam (EngineOptions::beam) on every line, its candidates from the GPU (cuda::ctc_topk; the wide line's from
 // the CPU device it is read on): the lines the CPU device's beam reads, a language model asked on both.
